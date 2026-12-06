@@ -2,15 +2,15 @@ const API_URL = '/api/clients';
 let clientIdToDelete = null;
 
 // VARIABLES PARA PAGINACIÓN
-let allClientsData = []; 
+let allClientsData = [];
 let currentPage = 1;
-let itemsPerPage = 5;
+let itemsPerPage = 1000;
 
 document.addEventListener('DOMContentLoaded', () => {
     // === LÓGICA DEL MENÚ HAMBURGUESA MÓVIL ===
     const menuToggle = document.getElementById('menuToggle');
     const mainNav = document.getElementById('mainNav');
-    
+
     if (menuToggle && mainNav) {
         menuToggle.addEventListener('click', () => {
             mainNav.classList.toggle('show');
@@ -28,34 +28,76 @@ document.addEventListener('DOMContentLoaded', () => {
         const searchBtn = document.getElementById('searchBtn');
         const clearBtn = document.getElementById('clearSearchBtn');
         const searchInput = document.getElementById('searchInput');
-        
+
         // Elementos de Paginación
-        const limitSelect = document.getElementById('limitSelect');
+        const limitDropdown = document.getElementById('limitDropdown');
+        const limitTrigger = document.getElementById('limitTrigger');
+        const limitMenu = document.getElementById('limitMenu');
+        const limitLabel = document.getElementById('limitLabel');
         const prevBtn = document.getElementById('prevBtn');
         const nextBtn = document.getElementById('nextBtn');
 
         // Buscar
-        searchBtn.addEventListener('click', () => {
-            const query = searchInput.value.trim();
-            if (query) {
-                loadClients(query);
-                clearBtn.classList.remove('hidden');
-            }
-        });
+        if (searchBtn && searchInput) {
+            searchBtn.addEventListener('click', () => {
+                const query = searchInput.value.trim();
+                if (query) {
+                    loadClients(query);
+                    clearBtn?.classList.remove('hidden');
+                }
+            });
+
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchBtn.click();
+                }
+            });
+        }
 
         // Limpiar búsqueda
-        clearBtn.addEventListener('click', () => {
-            searchInput.value = '';
-            loadClients();
-            clearBtn.classList.add('hidden');
-        });
+        if (clearBtn && searchInput) {
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                loadClients();
+                clearBtn.classList.add('hidden');
+            });
+        }
 
-        // Cambiar cantidad de registros por página
-        if (limitSelect) {
-            limitSelect.addEventListener('change', (e) => {
-                itemsPerPage = parseInt(e.target.value);
-                currentPage = 1; // Volver a la primera página
-                renderClientsTable();
+        // Selector personalizado de cantidad de registros por página
+        if (limitDropdown && limitTrigger && limitMenu && limitLabel) {
+            limitTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isOpen = !limitMenu.classList.contains('hidden');
+                limitMenu.classList.toggle('hidden', isOpen);
+                limitDropdown.classList.toggle('open', !isOpen);
+                limitTrigger.setAttribute('aria-expanded', String(!isOpen));
+            });
+
+            limitMenu.querySelectorAll('.custom-select-option').forEach((option) => {
+                option.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    itemsPerPage = parseInt(option.dataset.value, 10) || 1000;
+                    currentPage = 1;
+                    limitLabel.textContent = option.textContent.trim();
+
+                    limitMenu.querySelectorAll('.custom-select-option').forEach((opt) => {
+                        opt.classList.remove('selected');
+                    });
+                    option.classList.add('selected');
+
+                    limitMenu.classList.add('hidden');
+                    limitDropdown.classList.remove('open');
+                    limitTrigger.setAttribute('aria-expanded', 'false');
+
+                    renderClientsTable();
+                });
+            });
+
+            document.addEventListener('click', () => {
+                limitMenu.classList.add('hidden');
+                limitDropdown.classList.remove('open');
+                limitTrigger.setAttribute('aria-expanded', 'false');
             });
         }
 
@@ -83,18 +125,18 @@ document.addEventListener('DOMContentLoaded', () => {
         // Modal de Eliminación
         const deleteModal = document.getElementById('deleteModal');
         document.getElementById('cancelDeleteBtn')?.addEventListener('click', () => {
-            deleteModal.classList.add('hidden');
+            deleteModal?.classList.add('hidden');
             clientIdToDelete = null;
         });
 
         document.getElementById('confirmDeleteBtn')?.addEventListener('click', async () => {
             if (!clientIdToDelete) return;
-            deleteModal.classList.add('hidden');
+            deleteModal?.classList.add('hidden');
             try {
                 const response = await fetch(`${API_URL}/${clientIdToDelete}`, { method: 'DELETE' });
                 const json = await response.json();
                 if (response.ok) {
-                    showMessage('Cliente eliminado correctamente', 'success');
+                    showMessage(json.message || 'Cliente eliminado correctamente', 'success');
                     loadClients();
                 } else {
                     showMessage(json.message || 'Error al eliminar el cliente', 'error');
@@ -113,10 +155,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const id = urlParams.get('id');
 
         if (id) {
-            document.getElementById('pageTitle').textContent = 'Editar Cliente';
+            const pageTitle = document.getElementById('pageTitle');
+            if (pageTitle) pageTitle.textContent = 'Editar Cliente';
             loadClientForEdit(id);
         }
-        
+
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             await saveClient(id);
@@ -128,16 +171,16 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadClients(query = '') {
     const tableBody = document.getElementById('clientsTableBody');
     tableBody.innerHTML = '<tr><td colspan="7" class="loading">Cargando...</td></tr>';
-    
+
     try {
         const url = query ? `${API_URL}?q=${encodeURIComponent(query)}` : API_URL;
         const response = await fetch(url);
         const json = await response.json();
 
-        if (json.ok && json.data.length > 0) {
-            allClientsData = json.data; // Guardamos todos los datos
-            currentPage = 1; // Reseteamos a la página 1
-            renderClientsTable(); // Llamamos a la función que dibuja el "pedazo"
+        if (json.ok && Array.isArray(json.data) && json.data.length > 0) {
+            allClientsData = json.data;
+            currentPage = 1;
+            renderClientsTable();
         } else {
             allClientsData = [];
             renderClientsTable();
@@ -155,45 +198,45 @@ function renderClientsTable() {
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
 
-    // Si no hay datos
     if (allClientsData.length === 0) {
         tableBody.innerHTML = '<tr><td colspan="7" class="text-center">No se encontraron clientes.</td></tr>';
-        if(pageInfo) pageInfo.textContent = '0 resultados';
-        if(prevBtn) prevBtn.disabled = true;
-        if(nextBtn) nextBtn.disabled = true;
+        if (pageInfo) pageInfo.textContent = '0 resultados';
+        if (prevBtn) prevBtn.disabled = true;
+        if (nextBtn) nextBtn.disabled = true;
         return;
     }
 
-    // Cálculos de Paginación
     const totalPages = Math.ceil(allClientsData.length / itemsPerPage);
+    if (currentPage > totalPages) currentPage = totalPages;
+
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    
-    // Cortar el array para obtener solo los clientes de esta página
     const clientsToShow = allClientsData.slice(startIndex, endIndex);
 
     tableBody.innerHTML = '';
-    clientsToShow.forEach(client => {
+    clientsToShow.forEach((client) => {
         const row = document.createElement('tr');
+        const fullName = client.full_name || `${client.first_name} ${client.last_name}`;
         row.innerHTML = `
             <td>${client.document_number}</td>
-            <td>${client.full_name || client.first_name + ' ' + client.last_name}</td>
+            <td>${fullName}</td>
             <td>${client.phone || '-'}</td>
             <td>${client.email || '-'}</td>
             <td>${client.city}</td>
             <td><strong>${client.total_pets || 0}</strong></td>
             <td class="actions">
                 <a href="form.html?id=${client.id}" class="btn-edit">Editar</a>
-                <button onclick="deleteClient(${client.id})" class="btn-delete">Eliminar</button>
+                <button type="button" onclick="deleteClient(${client.id})" class="btn-delete">Eliminar</button>
             </td>
         `;
         tableBody.appendChild(row);
     });
 
-    // Actualizar Textos y Botones
-    if(pageInfo) pageInfo.innerHTML = `Pág ${currentPage} de ${totalPages} (Total: ${allClientsData.length})`;
-    if(prevBtn) prevBtn.disabled = currentPage === 1;
-    if(nextBtn) nextBtn.disabled = currentPage === totalPages;
+    if (pageInfo) {
+        pageInfo.innerHTML = `Pág ${currentPage} de ${totalPages} <span class="hide-mobile">(Total: ${allClientsData.length})</span>`;
+    }
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 }
 
 function deleteClient(id) {
@@ -207,7 +250,7 @@ async function loadClientForEdit(id) {
     try {
         const response = await fetch(`${API_URL}/${id}`);
         const json = await response.json();
-        
+
         if (json.ok && json.data) {
             const c = json.data;
             document.getElementById('document_number').value = c.document_number;
@@ -226,7 +269,7 @@ async function loadClientForEdit(id) {
 async function saveClient(id) {
     const errorAlert = document.getElementById('errorAlert');
     if (errorAlert) errorAlert.classList.add('hidden');
-    
+
     const payload = {
         document_number: document.getElementById('document_number').value,
         first_name: document.getElementById('first_name').value,
@@ -239,33 +282,34 @@ async function saveClient(id) {
 
     const method = id ? 'PUT' : 'POST';
     const fetchUrl = id ? `${API_URL}/${id}` : API_URL;
+    const saveBtn = document.getElementById('saveBtn');
 
-    document.getElementById('saveBtn').disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
 
     try {
         const response = await fetch(fetchUrl, {
-            method: method,
+            method,
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
 
         const json = await response.json();
-        
+
         if (response.ok) {
-            window.location.href = 'index.html'; 
+            window.location.href = 'index.html';
         } else {
             showError(json.message || 'Error al guardar el cliente');
-            document.getElementById('saveBtn').disabled = false;
+            if (saveBtn) saveBtn.disabled = false;
         }
     } catch (e) {
         showError('Error de conexión con el servidor.');
-        document.getElementById('saveBtn').disabled = false;
+        if (saveBtn) saveBtn.disabled = false;
     }
 }
 
 function showError(msg) {
     const alertBox = document.getElementById('errorAlert');
-    if(alertBox) {
+    if (alertBox) {
         alertBox.textContent = msg;
         alertBox.classList.remove('hidden');
     }
@@ -279,3 +323,4 @@ function showMessage(text, type) {
     box.classList.remove('hidden');
     setTimeout(() => box.classList.add('hidden'), 5000);
 }
+

@@ -1,11 +1,11 @@
 :root {
     --primary-color: #005f73;
-    --secondary-color: #0a9396;
+    --secondary-color: #005f73;
     --bg-color: #f4f4f9;
     --text-color: #333;
     --border-color: #ddd;
     --danger-color: #ae2012;
-    --success-color: #2b9348;
+    --success-color: #005f73;
 }
 
 * {
@@ -42,13 +42,11 @@ body {
     box-shadow: 0 4px 10px rgba(0,0,0,0.05);
     margin-bottom: 30px;
     border-bottom: 4px solid var(--primary-color);
-    position: relative; 
-    
-    /* CAMBIO CLAVE PARA PC: Hacemos el header flexbox para poner título a izquierda y nav a derecha */
+    position: relative;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 0; 
+    padding: 0;
 }
 
 .header-top {
@@ -91,7 +89,7 @@ body {
 .main-nav {
     display: flex;
     gap: 10px;
-    padding: 15px 30px; /* Restauramos padding para PC */
+    padding: 15px 30px;
 }
 
 .main-nav a {
@@ -117,6 +115,7 @@ body {
 .toolbar {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     margin-bottom: 20px;
 }
 
@@ -126,17 +125,119 @@ body {
     align-items: center;
 }
 
-input[type="text"], input[type="email"], input[type="number"], select {
+input[type="text"],
+input[type="email"],
+input[type="number"],
+select {
     padding: 8px 12px;
     border: 1px solid var(--border-color);
     border-radius: 4px;
     width: 100%;
+    accent-color: var(--secondary-color);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Selectores específicos (como el limitador de paginación) */
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="number"]:focus,
+select:focus {
+    outline: none;
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 3px rgba(10, 147, 150, 0.2);
+}
+
 select {
     cursor: pointer;
     background-color: white;
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+/* === Selector Personalizado Verdoso === */
+.custom-select {
+    position: relative;
+    display: inline-block;
+    min-width: 120px;
+}
+
+.custom-select.form-custom-select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+.custom-select.form-custom-select .custom-select-trigger {
+    width: 100%;
+}
+
+.custom-select-trigger {
+    width: 100%;
+    padding: 8px 12px;
+    background-color: white;
+    color: var(--primary-color);
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.custom-select-trigger:hover,
+.custom-select-trigger:focus,
+.custom-select.open .custom-select-trigger {
+    outline: none;
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 3px rgba(10, 147, 150, 0.2);
+}
+
+.custom-select-trigger .arrow {
+    font-size: 10px;
+    color: var(--secondary-color);
+    transition: transform 0.2s ease;
+}
+
+.custom-select.open .custom-select-trigger .arrow {
+    transform: rotate(180deg);
+}
+
+.custom-select-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 100%;
+    max-height: 220px;
+    overflow-y: auto;
+    background-color: white;
+    border: 1px solid var(--secondary-color);
+    border-radius: 6px;
+    box-shadow: 0 6px 16px rgba(0, 95, 115, 0.15);
+    list-style: none;
+    z-index: 500;
+}
+
+.custom-select-option {
+    padding: 9px 12px;
+    font-size: 14px;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.custom-select-option:hover {
+    background-color: rgba(10, 147, 150, 0.14);
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.custom-select-option.selected {
+    background-color: var(--secondary-color);
+    color: white;
+    font-weight: 600;
 }
 
 /* === Botones === */
@@ -193,11 +294,11 @@ select {
 
 /* Botones Deshabilitados (Usados en Paginación) */
 .btn:disabled {
-    background-color: #f1f3f5;
-    color: #adb5bd ;
-    cursor: not-allowed;
-    box-shadow: none;
-    pointer-events: none;
+    background-color: #f1f3f5 !important;
+    color: #adb5bd !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    pointer-events: none !important;
 }
 
 /* === Tablas === */
@@ -210,7 +311,8 @@ select {
     overflow: hidden;
 }
 
-.data-table th, .data-table td {
+.data-table th,
+.data-table td {
     padding: 12px;
     text-align: left;
     border-bottom: 1px solid var(--border-color);
@@ -269,7 +371,8 @@ select {
     font-weight: bold;
 }
 
-.alert-error, .alert-danger {
+.alert-error,
+.alert-danger {
     background-color: #f8d7da;
     color: #721c24;
     border: 1px solid #f5c6cb;
@@ -296,7 +399,7 @@ select {
     left: 0;
     width: 100%;
     height: 100%;
-    background-color: rgba(0, 0, 0, 0.5); /* Fondo oscuro semitransparente */
+    background-color: rgba(0, 0, 0, 0.5);
     display: flex;
     justify-content: center;
     align-items: center;
@@ -328,32 +431,32 @@ select {
    DISEÑO RESPONSIVO (Tablets y Celulares)
    ========================================================= */
 
-/* Dispositivos medianos y pequeños - Hasta 768px */
 @media screen and (max-width: 768px) {
     /* === MENÚ HAMBURGUESA === */
     .main-header {
-        flex-direction: column; /* Apila el título y el nav en móviles */
+        flex-direction: column;
         align-items: stretch;
     }
 
     .header-top {
         padding: 15px 20px;
         justify-content: space-between;
+        width: 100%;
     }
 
     .menu-toggle {
-        display: flex; /* Mostrar el botón */
+        display: flex;
     }
 
     .main-nav {
-        display: none; /* Ocultar enlaces por defecto */
+        display: none;
         flex-direction: column;
         padding: 0;
         border-top: 1px solid var(--border-color);
     }
 
     .main-nav.show {
-        display: flex; /* Mostrar al hacer clic */
+        display: flex;
     }
 
     .main-nav a {
@@ -378,7 +481,7 @@ select {
     }
     /* === FIN MENÚ HAMBURGUESA === */
 
-    /* Resto del diseño móvil */
+    /* Barra de herramientas */
     .toolbar {
         flex-direction: column;
         gap: 15px;
@@ -387,26 +490,30 @@ select {
 
     .search-box {
         display: grid;
-        grid-template-columns: 1fr auto; /* Input ancho, selector corto */
+        grid-template-columns: 1fr auto;
         gap: 10px;
         width: 100%;
     }
 
     .search-box input {
-        grid-column: 1 / -1; /* El input ocupa toda la fila superior */
+        grid-column: 1 / -1;
     }
-    
-    .search-box button, .search-box select {
+
+    .search-box button,
+    .search-box select,
+    .search-box .custom-select {
         width: 100%;
         margin-left: 0 !important;
     }
 
+    /* Tabla con scroll horizontal */
     .data-table {
         display: block;
         overflow-x: auto;
-        white-space: nowrap; 
+        white-space: nowrap;
     }
 
+    /* Formularios */
     .form-container {
         margin-top: 15px;
         padding: 20px;
@@ -426,41 +533,52 @@ select {
         width: 100%;
         text-align: center;
     }
-    
-    /* Paginación apilada para pantallas muy angostas */
+
+    /* Paginación en una sola línea para móviles */
     .hide-mobile {
         display: none;
     }
-    
+
     .pagination {
-        flex-direction: row; 
+        flex-direction: row;
         gap: 10px;
         padding: 10px;
     }
-    
+
     .pagination span {
-        font-size: 13px; 
-    }
-    
-    .pagination button {
-        width: auto;
-        padding: 8px 12px; 
+        font-size: 13px;
     }
 
-    /* Modal emergente a pantalla completa */
+    .pagination button {
+        width: auto;
+        padding: 8px 12px;
+    }
+
+    /* Modal emergente */
     .modal-content {
         width: 95%;
         padding: 20px;
     }
-    
+
     .modal-actions {
         flex-direction: column;
         gap: 10px;
     }
-    
-    /* Tabla de detalles (Productos en la venta) */
-    .details-table th, .details-table td {
+
+    /* Tabla de detalles */
+    .details-table th,
+    .details-table td {
         padding: 4px;
         font-size: 13px;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .container {
+        padding: 10px;
+    }
+
+    .main-header h1 {
+        font-size: 20px;
     }
 }

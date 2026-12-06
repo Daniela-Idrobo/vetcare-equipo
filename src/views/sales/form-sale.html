@@ -4,20 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VetCare - Nueva Venta</title>
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="/css/style.css">
     <style>
         /* Estilos extra para la tabla dinámica de detalles */
         .details-table { width: 100%; border-collapse: collapse; margin-top: 15px; margin-bottom: 15px; }
         .details-table th, .details-table td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
         .details-table th { background-color: #f8f9fa; color: var(--primary-color); }
-        .details-table select, .details-table input { width: 100%; padding: 5px; }
+        .details-table input { width: 100%; padding: 5px; }
+        .details-table .custom-select { display: block; width: 100%; min-width: 0; }
+        .details-table .custom-select-trigger { padding: 6px 10px; font-size: 13px; }
         .total-row { font-size: 1.2em; font-weight: bold; text-align: right; margin-top: 15px; }
     </style>
 </head>
 <body>
     <div class="container form-container" style="max-width: 800px;">
         <header class="main-header">
-            <h1>Registrar Nueva Venta</h1>            
+            <h1>Registrar Nueva Venta</h1>
         </header>
 
         <main>
@@ -27,20 +29,31 @@
                 <!-- Cabecera de la Venta -->
                 <div style="display: flex; gap: 20px;">
                     <div class="form-group" style="flex: 2;">
-                        <label for="client_id">Cliente *</label>
-                        <select id="client_id" required>
-                            <option value="">Cargando clientes...</option>
-                        </select>
+                        <label for="client_id_trigger">Cliente *</label>
+                        <input type="hidden" id="client_id" value="">
+                        <div class="custom-select form-custom-select" id="clientDropdown">
+                            <button type="button" class="custom-select-trigger" id="client_id_trigger" aria-expanded="false">
+                                <span class="custom-select-label" id="clientLabel">Cargando clientes...</span>
+                                <span class="arrow">▼</span>
+                            </button>
+                            <ul class="custom-select-menu hidden" id="clientMenu" role="listbox"></ul>
+                        </div>
                     </div>
 
                     <div class="form-group" style="flex: 1;">
-                        <label for="payment_method">Método de Pago *</label>
-                        <select id="payment_method" required>
-                            <option value="">Seleccione...</option>
-                            <option value="Efectivo">Efectivo</option>
-                            <option value="Tarjeta">Tarjeta</option>
-                            <option value="Transferencia">Transferencia</option>
-                        </select>
+                        <label for="payment_method_trigger">Método de Pago *</label>
+                        <input type="hidden" id="payment_method" value="">
+                        <div class="custom-select form-custom-select" id="paymentDropdown">
+                            <button type="button" class="custom-select-trigger" id="payment_method_trigger" aria-expanded="false">
+                                <span class="custom-select-label" id="paymentLabel">Seleccione...</span>
+                                <span class="arrow">▼</span>
+                            </button>
+                            <ul class="custom-select-menu hidden" id="paymentMenu" role="listbox">
+                                <li class="custom-select-option" data-value="Efectivo">Efectivo</li>
+                                <li class="custom-select-option" data-value="Tarjeta">Tarjeta</li>
+                                <li class="custom-select-option" data-value="Transferencia">Transferencia</li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
 
@@ -70,12 +83,12 @@
                 </div>
 
                 <div class="form-actions">
-                    <a href="sales.html" class="btn btn-secondary">Cancelar</a>
+                    <a href="/sales.html" class="btn btn-secondary">Cancelar</a>
                     <button type="submit" class="btn btn-primary" id="saveBtn">Confirmar Venta</button>
                 </div>
             </form>
         </main>
     </div>
-    <script src="js/sales.js"></script>
+    <script src="/js/sales.js"></script>
 </body>
 </html>
