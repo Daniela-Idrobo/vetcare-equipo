@@ -4,11 +4,39 @@
 //  llama al modelo y traduce los errores de PostgreSQL a mensajes claros.
 //  Aquí NO hay SQL: todo el SQL está en src/models/client.model.js
 // =====================================================================
+
 const clientModel = require('../models/client.model');
 
+// ---------------------------------------------------------------------
+// Helpers internos de validación y manejo de errores
+// ---------------------------------------------------------------------
 function parseId(rawId) {
   const id = Number(rawId);
   return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function normalizeClientPayload(body) {
+  const { document_number, first_name, last_name, phone, email, address, city } = body;
+
+  if (!document_number || !first_name || !last_name) {
+    return {
+      error: 'El documento, nombre y apellido son obligatorios.',
+      data: null,
+    };
+  }
+
+  return {
+    error: null,
+    data: {
+      document_number: String(document_number).trim(),
+      first_name: String(first_name).trim(),
+      last_name: String(last_name).trim(),
+      phone: phone ? String(phone).trim() : null,
+      email: email ? String(email).trim() : null,
+      address: address ? String(address).trim() : null,
+      city: city ? String(city).trim() : null,
+    },
+  };
 }
 
 function handlePgError(err, res, fallbackMessage, statusCode = 500) {
@@ -21,7 +49,8 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
   if (err && err.code === '23503') {
     return res.status(400).json({
       ok: false,
-      message: 'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas o ventas).',
+      message:
+        'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas o ventas).',
     });
   }
   if (err && err.code === '22P02') {
@@ -36,11 +65,15 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
   });
 }
 
-// GET /api/clients
+// ---------------------------------------------------------------------
+// Endpoints CRUD de clientes
+// ---------------------------------------------------------------------
+
+// GET /api/clients?q=texto
 async function getAllClients(req, res) {
   try {
-    const search = typeof req.query.q === 'string' ? req.query.q : '';
-    const rows = await clientModel.findAllClients(search);
+    const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const rows = await clientModel.findAll(search || null);
 
     return res.json({
       ok: true,
@@ -61,7 +94,7 @@ async function getClientById(req, res) {
   }
 
   try {
-    const client = await clientModel.findClientById(id);
+    const client = await clientModel.findById(id);
     if (!client) {
       return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
@@ -75,26 +108,13 @@ async function getClientById(req, res) {
 
 // POST /api/clients
 async function createClient(req, res) {
-  const { document_number, first_name, last_name, phone, email, address, city } = req.body;
-
-  if (!document_number || !first_name || !last_name) {
-    return res.status(400).json({
-      ok: false,
-      message: 'El documento, nombre y apellido son obligatorios.',
-    });
+  const { error, data } = normalizeClientPayload(req.body || {});
+  if (error) {
+    return res.status(400).json({ ok: false, message: error });
   }
 
   try {
-    const created = await clientModel.createClient({
-      document_number: String(document_number).trim(),
-      first_name: String(first_name).trim(),
-      last_name: String(last_name).trim(),
-      phone: phone ? String(phone).trim() : null,
-      email: email ? String(email).trim() : null,
-      address: address ? String(address).trim() : null,
-      city: city ? String(city).trim() : null,
-    });
-
+    const created = await clientModel.create(data);
     return res.status(201).json({ ok: true, data: created });
   } catch (err) {
     console.error('Error en POST /api/clients:', err);
@@ -109,25 +129,13 @@ async function updateClient(req, res) {
     return res.status(400).json({ ok: false, message: 'ID de cliente inválido.' });
   }
 
-  const { document_number, first_name, last_name, phone, email, address, city } = req.body;
-  if (!document_number || !first_name || !last_name) {
-    return res.status(400).json({
-      ok: false,
-      message: 'El documento, nombre y apellido son obligatorios.',
-    });
+  const { error, data } = normalizeClientPayload(req.body || {});
+  if (error) {
+    return res.status(400).json({ ok: false, message: error });
   }
 
   try {
-    const updated = await clientModel.updateClientById(id, {
-      document_number: String(document_number).trim(),
-      first_name: String(first_name).trim(),
-      last_name: String(last_name).trim(),
-      phone: phone ? String(phone).trim() : null,
-      email: email ? String(email).trim() : null,
-      address: address ? String(address).trim() : null,
-      city: city ? String(city).trim() : null,
-    });
-
+    const updated = await clientModel.update(id, data);
     if (!updated) {
       return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
@@ -147,7 +155,7 @@ async function deleteClient(req, res) {
   }
 
   try {
-    const deleted = await clientModel.deleteClientById(id);
+    const deleted = await clientModel.remove(id);
     if (!deleted) {
       return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
