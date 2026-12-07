@@ -1,3 +1,10 @@
+// =====================================================================
+//  VetCare - Equipo 5 (tablas vetcare.sales y vetcare.sale_items)
+//  Controlador de ventas: recibe la petición HTTP, valida los datos,
+//  coordina la transacción con el modelo y traduce errores de PostgreSQL
+//  a mensajes claros.
+//  Aquí NO hay SQL: todo el SQL está en src/models/sale.model.js
+// =====================================================================
 const saleModel = require('../models/sale.model');
 const productModel = require('../models/product.model');
 
