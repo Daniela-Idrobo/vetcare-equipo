@@ -5,9 +5,13 @@
 //  a mensajes claros.
 //  Aquí NO hay SQL: todo el SQL está en src/models/sale.model.js
 // =====================================================================
+
 const saleModel = require('../models/sale.model');
 const productModel = require('../models/product.model');
 
+// ---------------------------------------------------------------------
+// Helpers internos de validación y manejo de errores
+// ---------------------------------------------------------------------
 function parseId(rawId) {
   const id = Number(rawId);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -19,13 +23,13 @@ function validateSalePayload(body) {
   const items = Array.isArray(body.items) ? body.items : [];
 
   if (!Number.isInteger(clientId) || clientId <= 0) {
-    return { error: 'Debe seleccionar un cliente válido.' };
+    return { error: 'Debe seleccionar un cliente válido.', data: null };
   }
   if (!paymentMethod) {
-    return { error: 'Debe seleccionar un método de pago.' };
+    return { error: 'Debe seleccionar un método de pago.', data: null };
   }
   if (items.length === 0) {
-    return { error: 'La venta debe incluir al menos un producto.' };
+    return { error: 'La venta debe incluir al menos un producto.', data: null };
   }
 
   const normalizedItems = [];
@@ -35,13 +39,13 @@ function validateSalePayload(body) {
     const unitPrice = Number(item.unit_price);
 
     if (!Number.isInteger(productId) || productId <= 0) {
-      return { error: 'Uno de los productos seleccionados no es válido.' };
+      return { error: 'Uno de los productos seleccionados no es válido.', data: null };
     }
     if (!Number.isFinite(quantity) || quantity <= 0) {
-      return { error: 'La cantidad de cada producto debe ser mayor que cero.' };
+      return { error: 'La cantidad de cada producto debe ser mayor que cero.', data: null };
     }
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
-      return { error: 'El precio unitario no es válido.' };
+      return { error: 'El precio unitario no es válido.', data: null };
     }
 
     normalizedItems.push({
@@ -52,6 +56,7 @@ function validateSalePayload(body) {
   }
 
   return {
+    error: null,
     data: {
       client_id: clientId,
       payment_method: paymentMethod,
@@ -85,6 +90,10 @@ function handleSalePgError(err, res, fallbackMessage) {
   });
 }
 
+// ---------------------------------------------------------------------
+// Catálogo para formulario de ventas
+// ---------------------------------------------------------------------
+
 // GET /api/products
 async function getAllProducts(req, res) {
   try {
@@ -96,11 +105,15 @@ async function getAllProducts(req, res) {
   }
 }
 
-// GET /api/sales
+// ---------------------------------------------------------------------
+// Endpoints CRUD de ventas
+// ---------------------------------------------------------------------
+
+// GET /api/sales?q=texto
 async function getAllSales(req, res) {
   try {
-    const search = typeof req.query.q === 'string' ? req.query.q : '';
-    const rows = await saleModel.findAllSales(search);
+    const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const rows = await saleModel.findAllSales(search || null);
     return res.json({ ok: true, total: rows.length, data: rows });
   } catch (err) {
     console.error('Error en GET /api/sales:', err);
