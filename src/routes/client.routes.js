@@ -1,11 +1,11 @@
 const express = require('express');
 const router = express.Router();
-const clientsController = require('../controllers/clients.controller');
+const clientController = require('../controllers/client.controller');
 
-router.get('/', clientsController.getAllClients);
-router.get('/:id', clientsController.getClientById);
-router.post('/', clientsController.createClient);
-router.put('/:id', clientsController.updateClient);
-router.delete('/:id', clientsController.deleteClient);
+router.get('/', clientController.getAllClients);
+router.get('/:id', clientController.getClientById);
+router.post('/', clientController.createClient);
+router.put('/:id', clientController.updateClient);
+router.delete('/:id', clientController.deleteClient);
 
 module.exports = router;
