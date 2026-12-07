@@ -1,7 +1,7 @@
 ﻿require('dotenv').config();
 const express = require('express');
 const pool = require('./db/pool');
-const clientsRoutes = require('./routes/clients.routes');
+const clientsRoutes = require('./routes/client.routes'); 
 
 const app = express();
 const PORT = process.env.PORT || 3000;
