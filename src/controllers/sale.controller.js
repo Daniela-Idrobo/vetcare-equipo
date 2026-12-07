@@ -20,7 +20,7 @@ function validateSalePayload(body) {
   if (items.length === 0) {
     return { error: 'La venta debe incluir al menos un producto.' };
   }
-
+ 
   const normalizedItems = [];
   for (const item of items) {
     const productId = Number(item.product_id);

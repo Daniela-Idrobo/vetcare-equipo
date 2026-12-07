@@ -1,144 +1,155 @@
-const pool = require('../db/pool');
- 
+const clientModel = require('../models/client.model');
+
+function parseId(rawId) {
+  const id = Number(rawId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function handlePgError(err, res, fallbackMessage, statusCode = 500) {
+  if (err && err.code === '23505') {
+    return res.status(400).json({
+      ok: false,
+      message: 'El número de documento o correo electrónico ya está registrado.',
+    });
+  }
+  if (err && err.code === '23503') {
+    return res.status(400).json({
+      ok: false,
+      message: 'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas o ventas).',
+    });
+  }
+  if (err && err.code === '22P02') {
+    return res.status(400).json({
+      ok: false,
+      message: 'Formato de parámetro inválido en la solicitud.',
+    });
+  }
+  return res.status(statusCode).json({
+    ok: false,
+    message: fallbackMessage,
+  });
+}
+
 // GET /api/clients
 async function getAllClients(req, res) {
   try {
-    const { q } = req.query;
-    let sql = `
-      SELECT
-        c.id,
-        c.document_number,
-        c.first_name,
-        c.last_name,
-        CONCAT(c.first_name, ' ', c.last_name) AS full_name,
-        c.phone,
-        c.email,
-        c.address,
-        c.city,
-        c.created_at,
-        COUNT(DISTINCT p.id)::int AS total_pets
-      FROM vetcare.clients c
-      LEFT JOIN vetcare.pets p ON p.client_id = c.id
-    `;
-    const params = [];
+    const search = typeof req.query.q === 'string' ? req.query.q : '';
+    const rows = await clientModel.findAllClients(search);
 
-    // Si el usuario escribe en el buscador
-    if (q) {
-      sql += ` WHERE c.first_name ILIKE $1 OR c.last_name ILIKE $1 OR c.document_number ILIKE $1 `;
-      params.push(`%${q}%`);
-    }
-
-    sql += `
-      GROUP BY
-        c.id,
-        c.document_number,
-        c.first_name,
-        c.last_name,
-        c.phone,
-        c.email,
-        c.address,
-        c.city,
-        c.created_at
-      ORDER BY c.id ASC
-    `;
-
-    const { rows } = await pool.query(sql, params);
-
-    res.json({
+    return res.json({
       ok: true,
       total: rows.length,
       data: rows,
     });
   } catch (err) {
     console.error('Error en GET /api/clients:', err);
-    res.status(500).json({ ok: false, error: 'Error al consultar vetcare.clients' });
+    return handlePgError(err, res, 'Error al consultar los clientes.');
   }
 }
 
 // GET /api/clients/:id
 async function getClientById(req, res) {
-  try {
-    const sql = `SELECT * FROM vetcare.clients WHERE id = $1`;
-    const { rows } = await pool.query(sql, [req.params.id]);
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(400).json({ ok: false, message: 'ID de cliente inválido.' });
+  }
 
-    if (rows.length === 0) {
-      return res.status(404).json({ ok: false, message: 'Cliente no encontrado' });
+  try {
+    const client = await clientModel.findClientById(id);
+    if (!client) {
+      return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
 
-    res.json({ ok: true, data: rows[0] });
+    return res.json({ ok: true, data: client });
   } catch (err) {
     console.error('Error en GET /api/clients/:id:', err);
-    res.status(500).json({ ok: false, error: 'Error al obtener el cliente' });
+    return handlePgError(err, res, 'Error al obtener el cliente.');
   }
 }
 
 // POST /api/clients
 async function createClient(req, res) {
   const { document_number, first_name, last_name, phone, email, address, city } = req.body;
-  try {
-    const sql = `
-      INSERT INTO vetcare.clients
-      (document_number, first_name, last_name, phone, email, address, city)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
-      RETURNING *
-    `;
-    const { rows } = await pool.query(sql, [document_number, first_name, last_name, phone, email, address, city]);
 
-    res.status(201).json({ ok: true, data: rows[0] });
+  if (!document_number || !first_name || !last_name) {
+    return res.status(400).json({
+      ok: false,
+      message: 'El documento, nombre y apellido son obligatorios.',
+    });
+  }
+
+  try {
+    const created = await clientModel.createClient({
+      document_number: String(document_number).trim(),
+      first_name: String(first_name).trim(),
+      last_name: String(last_name).trim(),
+      phone: phone ? String(phone).trim() : null,
+      email: email ? String(email).trim() : null,
+      address: address ? String(address).trim() : null,
+      city: city ? String(city).trim() : null,
+    });
+
+    return res.status(201).json({ ok: true, data: created });
   } catch (err) {
-    // Reto de validación: Documento y correo únicos
-    if (err.code === '23505') {
-      return res.status(400).json({ ok: false, message: 'El documento o correo ya está registrado.' });
-    }
     console.error('Error en POST /api/clients:', err);
-    res.status(500).json({ ok: false, error: 'Error al crear el cliente' });
+    return handlePgError(err, res, 'Error al crear el cliente.');
   }
 }
 
 // PUT /api/clients/:id
 async function updateClient(req, res) {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(400).json({ ok: false, message: 'ID de cliente inválido.' });
+  }
+
   const { document_number, first_name, last_name, phone, email, address, city } = req.body;
+  if (!document_number || !first_name || !last_name) {
+    return res.status(400).json({
+      ok: false,
+      message: 'El documento, nombre y apellido son obligatorios.',
+    });
+  }
+
   try {
-    const sql = `
-      UPDATE vetcare.clients
-      SET document_number = $1, first_name = $2, last_name = $3, phone = $4, email = $5, address = $6, city = $7
-      WHERE id = $8
-      RETURNING *
-    `;
-    const { rows } = await pool.query(sql, [document_number, first_name, last_name, phone, email, address, city, req.params.id]);
+    const updated = await clientModel.updateClientById(id, {
+      document_number: String(document_number).trim(),
+      first_name: String(first_name).trim(),
+      last_name: String(last_name).trim(),
+      phone: phone ? String(phone).trim() : null,
+      email: email ? String(email).trim() : null,
+      address: address ? String(address).trim() : null,
+      city: city ? String(city).trim() : null,
+    });
 
-    if (rows.length === 0) {
-      return res.status(404).json({ ok: false, message: 'Cliente no encontrado' });
+    if (!updated) {
+      return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
 
-    res.json({ ok: true, data: rows[0] });
+    return res.json({ ok: true, data: updated });
   } catch (err) {
-    if (err.code === '23505') {
-      return res.status(400).json({ ok: false, message: 'El documento o correo ya está registrado por otro cliente.' });
-    }
-    console.error('Error en PUT /api/clients:', err);
-    res.status(500).json({ ok: false, error: 'Error al actualizar el cliente' });
+    console.error('Error en PUT /api/clients/:id:', err);
+    return handlePgError(err, res, 'Error al actualizar el cliente.');
   }
 }
 
 // DELETE /api/clients/:id
 async function deleteClient(req, res) {
+  const id = parseId(req.params.id);
+  if (!id) {
+    return res.status(400).json({ ok: false, message: 'ID de cliente inválido.' });
+  }
+
   try {
-    const sql = `DELETE FROM vetcare.clients WHERE id = $1 RETURNING *`;
-    const { rows } = await pool.query(sql, [req.params.id]);
-
-    if (rows.length === 0) {
-      return res.status(404).json({ ok: false, message: 'Cliente no encontrado' });
+    const deleted = await clientModel.deleteClientById(id);
+    if (!deleted) {
+      return res.status(404).json({ ok: false, message: 'Cliente no encontrado.' });
     }
 
-    res.json({ ok: true, message: 'Cliente eliminado correctamente' });
+    return res.json({ ok: true, message: 'Cliente eliminado correctamente.' });
   } catch (err) {
-    // Error si el cliente tiene mascotas
-    if (err.code === '23503') {
-      return res.status(400).json({ ok: false, message: 'No se puede eliminar: el cliente tiene mascotas registradas.' });
-    }
-    console.error('Error en DELETE /api/clients:', err);
-    res.status(500).json({ ok: false, error: 'Error al eliminar el cliente' });
+    console.error('Error en DELETE /api/clients/:id:', err);
+    return handlePgError(err, res, 'Error al eliminar el cliente.');
   }
 }
 
@@ -147,5 +158,5 @@ module.exports = {
   getClientById,
   createClient,
   updateClient,
-  deleteClient
+  deleteClient,
 };
