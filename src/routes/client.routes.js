@@ -1,11 +1,13 @@
-const express = require('express');
-const router = express.Router();
-const clientsController = require('../controllers/clients.controller');
+// Rutas del CRUD de clientes. En app.js se montan bajo /api/clients
+const { Router } = require('express');
+const clients = require('../controllers/client.controller');
 
-router.get('/', clientsController.getAllClients);
-router.get('/:id', clientsController.getClientById);
-router.post('/', clientsController.createClient);
-router.put('/:id', clientsController.updateClient);
-router.delete('/:id', clientsController.deleteClient);
+const router = Router();
+
+router.get('/', clients.getAllClients);        // Listar y buscar
+router.get('/:id', clients.getClientById);     // Ver uno
+router.post('/', clients.createClient);        // Crear
+router.put('/:id', clients.updateClient);      // Editar
+router.delete('/:id', clients.deleteClient);   // Eliminar
 
 module.exports = router;
