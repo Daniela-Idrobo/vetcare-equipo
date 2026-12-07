@@ -5,7 +5,7 @@
 //  ($1, $2, ...). Los valores viajan aparte del SQL, nunca concatenados.
 // =====================================================================
 
-const pool = require('../db/pool');
+const pool = require('../config/pool');
 
 // 1. LISTAR (GET /api/clients y GET /api/clients?q=texto)
 // LEFT JOIN a pets para contar las mascotas de cada cliente, incluidos
