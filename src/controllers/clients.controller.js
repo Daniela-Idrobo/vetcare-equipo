@@ -1,5 +1,5 @@
 const pool = require('../db/pool');
-
+ 
 // GET /api/clients
 async function getAllClients(req, res) {
   try {
