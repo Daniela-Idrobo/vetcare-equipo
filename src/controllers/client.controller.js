@@ -18,9 +18,9 @@ function parseId(rawId) {
 function normalizeClientPayload(body) {
   const { document_number, first_name, last_name, phone, email, address, city } = body;
 
-  if (!document_number || !first_name || !last_name) {
+    if (!document_number || !first_name || !last_name || !phone) {
     return {
-      error: 'El documento, nombre y apellido son obligatorios.',
+      error: 'El documento, nombre, apellido y teléfono son obligatorios.',
       data: null,
     };
   }
@@ -34,7 +34,7 @@ function normalizeClientPayload(body) {
       phone: phone ? String(phone).trim() : null,
       email: email ? String(email).trim() : null,
       address: address ? String(address).trim() : null,
-      city: city ? String(city).trim() : null,
+      city: city ? String(city).trim() : 'Bogotá',
     },
   };
 }
@@ -53,7 +53,13 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
         'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas o ventas).',
     });
   }
-  if (err && err.code === '22P02') {
+  if (err && err.code === '23502') {
+    return res.status(400).json({
+      ok: false,
+      message: 'Faltan campos obligatorios.',
+    });
+  }
+    if (err && err.code === '22P02') {
     return res.status(400).json({
       ok: false,
       message: 'Formato de parámetro inválido en la solicitud.',
