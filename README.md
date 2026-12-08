@@ -153,7 +153,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Eliminación exitosa (`DELETE /api/clients/:id`):**
   ![Mensaje cliente eliminado](docs/capturas/mensajeclienteeliminado.png)
 * **Error `23503` por mascotas asociadas:**
-  ![Error integridad referencial cliente](docs/capturas/casocontrariomensajenopuede.png)
+  ![Error integridad referencial cliente](docs/capturas/casocontrariomensajenopuedeeliminar.png)
 
 ### Avance 2 — Módulo de Ventas
 * **Listado principal de ventas (`sales.html`):**
@@ -163,7 +163,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Listado paginado de ventas (5 por página):**
   ![Seleccionar 5 ventas](docs/capturas/seleccionar5ventas.png)
 * **Búsqueda de ventas por documento:**
-  ![Buscar por documento ventas](docs/capturas/buscarpordocumentoventasdec.png)
+  ![Buscar por documento ventas](docs/capturas/buscarpordocumentoventasdecliente.png)
 * **Resultados filtrados por cliente:**
   ![Validar búsqueda ventas](docs/capturas/validarbusqueda.png)
 * **Formulario de nueva venta (`form-sale.html`):**
@@ -171,7 +171,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Selección de cliente en venta:**
   ![Seleccionar cliente registrar](docs/capturas/seleccionarclienteregistrar.png)
 * **Selección de método de pago:**
-  ![Seleccionar método de pago registrar](docs/capturas/seleccionarmetodopagoregistr.png)
+  ![Seleccionar método de pago registrar](docs/capturas/seleccionarmetodopagoregistrar.png)
 * **Selección de producto (`GET /api/products`):**
   ![Seleccionar producto registrar](docs/capturas/seleccionarproductoregistrar.png)
 * **Filas dinámicas, subtotales y total:**
