@@ -18,9 +18,17 @@ function parseId(rawId) {
 function normalizeClientPayload(body) {
   const { document_number, first_name, last_name, phone, email, address, city } = body;
 
-    if (!document_number || !first_name || !last_name || !phone) {
+  const doc = String(document_number ?? '').trim();
+  const firstName = String(first_name ?? '').trim();
+  const lastName = String(last_name ?? '').trim();
+  const phoneTrim = String(phone ?? '').trim();
+  const emailTrim = String(email ?? '').trim();
+  const addressTrim = String(address ?? '').trim();
+  const cityTrim = String(city ?? '').trim();
+
+  if (!doc || !firstName || !lastName || !phoneTrim || !cityTrim) {
     return {
-      error: 'El documento, nombre, apellido y teléfono son obligatorios.',
+      error: 'El documento, nombre, apellido, teléfono y ciudad son obligatorios.',
       data: null,
     };
   }
@@ -28,13 +36,13 @@ function normalizeClientPayload(body) {
   return {
     error: null,
     data: {
-      document_number: String(document_number).trim(),
-      first_name: String(first_name).trim(),
-      last_name: String(last_name).trim(),
-      phone: phone ? String(phone).trim() : null,
-      email: email ? String(email).trim() : null,
-      address: address ? String(address).trim() : null,
-      city: city ? String(city).trim() : 'Bogotá',
+      document_number: doc,
+      first_name: firstName,
+      last_name: lastName,
+      phone: phoneTrim,
+      email: emailTrim || null,
+      address: addressTrim || null,
+      city: cityTrim,
     },
   };
 }
@@ -59,7 +67,7 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
       message: 'Faltan campos obligatorios.',
     });
   }
-    if (err && err.code === '22P02') {
+  if (err && err.code === '22P02') {
     return res.status(400).json({
       ok: false,
       message: 'Formato de parámetro inválido en la solicitud.',
