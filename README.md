@@ -88,8 +88,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
   4. **GROUP BY + HAVING:** ¿Cuáles son las facturas (ventas) mayoristas o de alto valor que incluyen más de 3 tipos de productos diferentes o cuyo total supere los $200.000? (`vetcare.sales`, `vetcare.clients`, `vetcare.sale_items`).
 
 ### ⏳ Avance 3: Reportes en la App, Entrega Final y Demostración
-* Conexión de los reportes de clientes y ventas al backend MVC (`models/`, `controllers/`, `routes/`) y vista web de reportes.
-* Demostración en vivo del CRUD, manejo de errores y consultas SQL de reportes.
+
 
 ---
 
