@@ -6,6 +6,15 @@ let allClientsData = [];
 let currentPage = 1;
 let itemsPerPage = 1000;
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // === LÓGICA DEL MENÚ HAMBURGUESA MÓVIL ===
     const menuToggle = document.getElementById('menuToggle');
@@ -134,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
             deleteModal?.classList.add('hidden');
             try {
                 const response = await fetch(`${API_URL}/${clientIdToDelete}`, { method: 'DELETE' });
-                const json = await response.json();
+                const json = await response.json().catch(() => ({}));
                 if (response.ok) {
                     showMessage(json.message || 'Cliente eliminado correctamente', 'success');
                     loadClients();
@@ -177,7 +186,7 @@ async function loadClients(query = '') {
         const response = await fetch(url);
         const json = await response.json();
 
-        if (json.ok && Array.isArray(json.data) && json.data.length > 0) {
+        if (response.ok && json.ok && Array.isArray(json.data) && json.data.length > 0) {
             allClientsData = json.data;
             currentPage = 1;
             renderClientsTable();
@@ -218,15 +227,15 @@ function renderClientsTable() {
         const row = document.createElement('tr');
         const fullName = client.full_name || `${client.first_name} ${client.last_name}`;
         row.innerHTML = `
-            <td>${client.document_number}</td>
-            <td>${fullName}</td>
-            <td>${client.phone || '-'}</td>
-            <td>${client.email || '-'}</td>
-            <td>${client.city}</td>
-            <td><strong>${client.total_pets || 0}</strong></td>
+            <td>${escapeHtml(client.document_number)}</td>
+            <td>${escapeHtml(fullName)}</td>
+            <td>${escapeHtml(client.phone || '-')}</td>
+            <td>${escapeHtml(client.email || '-')}</td>
+            <td>${escapeHtml(client.city || '-')}</td>
+            <td><strong>${Number(client.total_pets) || 0}</strong></td>
             <td class="actions">
-                <a href="form.html?id=${client.id}" class="btn-edit">Editar</a>
-                <button type="button" onclick="deleteClient(${client.id})" class="btn-delete">Eliminar</button>
+                <a href="form.html?id=${encodeURIComponent(client.id)}" class="btn-edit">Editar</a>
+                <button type="button" onclick="deleteClient(${Number(client.id)})" class="btn-delete">Eliminar</button>
             </td>
         `;
         tableBody.appendChild(row);
@@ -249,17 +258,19 @@ function deleteClient(id) {
 async function loadClientForEdit(id) {
     try {
         const response = await fetch(`${API_URL}/${id}`);
-        const json = await response.json();
+        const json = await response.json().catch(() => ({}));
 
-        if (json.ok && json.data) {
+        if (response.ok && json.ok && json.data) {
             const c = json.data;
-            document.getElementById('document_number').value = c.document_number;
-            document.getElementById('first_name').value = c.first_name;
-            document.getElementById('last_name').value = c.last_name;
+            document.getElementById('document_number').value = c.document_number || '';
+            document.getElementById('first_name').value = c.first_name || '';
+            document.getElementById('last_name').value = c.last_name || '';
             document.getElementById('phone').value = c.phone || '';
             document.getElementById('email').value = c.email || '';
             document.getElementById('address').value = c.address || '';
-            document.getElementById('city').value = c.city;
+            document.getElementById('city').value = c.city || '';
+        } else {
+            showError(json.message || 'No se pudo cargar la información del cliente.');
         }
     } catch (error) {
         showError('Error al cargar los datos del cliente');
@@ -270,14 +281,27 @@ async function saveClient(id) {
     const errorAlert = document.getElementById('errorAlert');
     if (errorAlert) errorAlert.classList.add('hidden');
 
+    const documentNumber = document.getElementById('document_number').value.trim();
+    const firstName = document.getElementById('first_name').value.trim();
+    const lastName = document.getElementById('last_name').value.trim();
+    const phone = document.getElementById('phone').value.trim();
+    const email = document.getElementById('email').value.trim();
+    const address = document.getElementById('address').value.trim();
+    const city = document.getElementById('city').value.trim();
+
+    if (!documentNumber || !firstName || !lastName || !phone || !city) {
+        showError('Documento, nombres, apellidos, teléfono y ciudad son obligatorios.');
+        return;
+    }
+
     const payload = {
-        document_number: document.getElementById('document_number').value,
-        first_name: document.getElementById('first_name').value,
-        last_name: document.getElementById('last_name').value,
-        phone: document.getElementById('phone').value,
-        email: document.getElementById('email').value,
-        address: document.getElementById('address').value,
-        city: document.getElementById('city').value
+        document_number: documentNumber,
+        first_name: firstName,
+        last_name: lastName,
+        phone,
+        email: email || null,
+        address: address || null,
+        city
     };
 
     const method = id ? 'PUT' : 'POST';
@@ -293,7 +317,7 @@ async function saveClient(id) {
             body: JSON.stringify(payload)
         });
 
-        const json = await response.json();
+        const json = await response.json().catch(() => ({}));
 
         if (response.ok) {
             window.location.href = 'index.html';
@@ -323,4 +347,3 @@ function showMessage(text, type) {
     box.classList.remove('hidden');
     setTimeout(() => box.classList.add('hidden'), 5000);
 }
-

@@ -11,6 +11,15 @@ let allSalesData = [];
 let currentPage = 1;
 let itemsPerPage = 1000;
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // === LÓGICA DEL MENÚ HAMBURGUESA MÓVIL ===
     const menuToggle = document.getElementById('menuToggle');
@@ -308,7 +317,7 @@ async function loadSales(query = '') {
         const res = await fetch(url);
         const json = await res.json();
 
-        if (json.ok && Array.isArray(json.data) && json.data.length > 0) {
+        if (res.ok && json.ok && Array.isArray(json.data) && json.data.length > 0) {
             allSalesData = json.data;
             currentPage = 1;
             renderSalesTable();
@@ -344,18 +353,18 @@ function renderSalesTable() {
 
     tbody.innerHTML = '';
     salesToShow.forEach((s) => {
-        const dateStr = new Date(s.sold_at).toLocaleDateString();
-        const totalFormated = parseFloat(s.total_amount || 0).toLocaleString('es-CO');
+        const dateStr = s.sold_at ? new Date(s.sold_at).toLocaleDateString('es-CO') : '-';
+        const totalFormated = (Number(s.total_amount) || 0).toLocaleString('es-CO');
         tbody.innerHTML += `
             <tr>
-                <td>${dateStr}</td>
-                <td>${s.client_name}</td>
-                <td>${s.document_number}</td>
-                <td>${s.payment_method}</td>
-                <td>${s.total_products || 0}</td>
-                <td>$${totalFormated}</td>
+                <td>${escapeHtml(dateStr)}</td>
+                <td>${escapeHtml(s.client_name)}</td>
+                <td>${escapeHtml(s.document_number)}</td>
+                <td>${escapeHtml(s.payment_method)}</td>
+                <td>${Number(s.total_products) || 0}</td>
+                <td>$${escapeHtml(totalFormated)}</td>
                 <td class="actions">
-                    <button type="button" onclick="confirmDeleteSale(${s.id})" class="btn-delete">Anular</button>
+                    <button type="button" onclick="confirmDeleteSale(${Number(s.id)})" class="btn-delete">Anular</button>
                 </td>
             </tr>
         `;
@@ -441,7 +450,7 @@ function addProductRow() {
     let optionsHtml = '';
     if (productsCache.length > 0) {
         productsCache.forEach((p) => {
-            optionsHtml += `<li class="custom-select-option" data-value="${p.id}" data-price="${p.sale_price}">${p.name}</li>`;
+            optionsHtml += `<li class="custom-select-option" data-value="${escapeHtml(p.id)}" data-price="${Number(p.sale_price) || 0}">${escapeHtml(p.name)}</li>`;
         });
     } else {
         optionsHtml = `<li class="custom-select-option" data-value="" data-price="0">Sin productos disponibles</li>`;
@@ -498,33 +507,46 @@ async function saveSale() {
     const errorAlert = document.getElementById('errorAlert');
     errorAlert?.classList.add('hidden');
 
-    const clientId = document.getElementById('client_id').value;
-    const paymentMethod = document.getElementById('payment_method').value;
+    const clientId = parseInt(document.getElementById('client_id').value, 10);
+    const paymentMethod = document.getElementById('payment_method').value.trim();
     const rows = document.querySelectorAll('.product-row');
 
-    if (!clientId || !paymentMethod) return showError('Seleccione cliente y método de pago.');
-    if (rows.length === 0) return showError('Debe agregar al menos un producto a la venta.');
+    if (!Number.isInteger(clientId) || clientId <= 0 || !paymentMethod) {
+        return showError('Seleccione cliente y método de pago.');
+    }
+    if (rows.length === 0) {
+        return showError('Debe agregar al menos un producto a la venta.');
+    }
 
-    const payload = {
-        client_id: parseInt(clientId, 10),
-        payment_method: paymentMethod,
-        items: []
-    };
-
+    const items = [];
     let hasError = false;
+
     rows.forEach((row) => {
-        const prodId = row.querySelector('.prod-id').value;
-        const price = row.querySelector('.prod-price').value;
-        const qty = row.querySelector('.prod-qty').value;
-        if (!prodId || parseInt(qty, 10) <= 0) hasError = true;
-        payload.items.push({
-            product_id: parseInt(prodId, 10),
-            unit_price: parseFloat(price),
-            quantity: parseInt(qty, 10)
+        const prodId = parseInt(row.querySelector('.prod-id').value, 10);
+        const price = parseFloat(row.querySelector('.prod-price').value);
+        const qty = parseInt(row.querySelector('.prod-qty').value, 10);
+
+        if (!Number.isInteger(prodId) || prodId <= 0 || !Number.isInteger(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
+            hasError = true;
+            return;
+        }
+
+        items.push({
+            product_id: prodId,
+            unit_price: price,
+            quantity: qty
         });
     });
 
-    if (hasError) return showError('Complete todos los productos y cantidades correctamente.');
+    if (hasError || items.length === 0) {
+        return showError('Complete todos los productos y cantidades válidas (mayores a 0).');
+    }
+
+    const payload = {
+        client_id: clientId,
+        payment_method: paymentMethod,
+        items
+    };
 
     const saveBtn = document.getElementById('saveBtn');
     if (saveBtn) saveBtn.disabled = true;
@@ -536,7 +558,7 @@ async function saveSale() {
             body: JSON.stringify(payload)
         });
 
-        const json = await response.json();
+        const json = await response.json().catch(() => ({}));
         if (response.ok) {
             window.location.href = 'sales.html';
         } else {
