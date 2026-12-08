@@ -78,6 +78,12 @@ function handleSalePgError(err, res, fallbackMessage) {
       message: 'Ya existe un registro con los mismos datos únicos.',
     });
   }
+  if (err && err.code === '23514') {
+    return res.status(400).json({
+      ok: false,
+      message: 'Método de pago no permitido. Use Efectivo, Tarjeta, Transferencia o Nequi.',
+    });
+  }
   if (err && err.code === '22P02') {
     return res.status(400).json({
       ok: false,
