@@ -53,7 +53,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 
 ### ✅ Avance 1: Base de datos y Listado Relacional
 * Despliegue de la base de datos `vetcare` en Neon.
-* Ejecución de scripts DDL y DML.
+* Ejecución de scripts DDL y DML (`00` a `03`).
 * Aplicación del principio de mínimo privilegio (`vetcare_app`).
 * Creación de la estructura del servidor Express.
 * Implementación del endpoint `GET /api/clients` usando un `LEFT JOIN` para calcular dinámicamente el número de mascotas (`total_pets`) por cliente.
@@ -62,7 +62,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 
 #### Módulo de Clientes (`vetcare.clients`)
 * Implementación de las 5 operaciones CRUD parametrizadas sin ORM en `src/models/client.model.js`, `src/controllers/client.controller.js` y `src/routes/client.routes.js`: listado general con conteo de mascotas mediante `LEFT JOIN` a `vetcare.pets` (`GET /api/clients`), búsqueda filtrada por nombre, apellido o documento con `ILIKE` (`GET /api/clients?q=...`), consulta por ID (`GET /api/clients/:id`), creación (`POST /api/clients`), edición (`PUT /api/clients/:id`) y eliminación (`DELETE /api/clients/:id`).
-* Vistas y lógica frontend en `src/views/clients/index.html`, `src/views/clients/form.html` y `src/public/js/clients.js`: buscador, selector de paginación (`5`, `10`, `20`, `Todos`), modal de confirmación para eliminar y formulario de creación/edición con validación de campos obligatorios y mensajes de error del servidor.
+* Vistas y lógica frontend en `src/views/clients/index.html`, `src/views/clients/form.html` y `src/public/js/clients.js`: buscador, selector de paginación (`5`, `10`, `20`, `Todos`), modal de confirmación para eliminar y formulario de creación/edición con validación de campos obligatorios (documento, nombres, apellidos, teléfono y ciudad) y mensajes de error del servidor.
 
 #### Módulo de Ventas y Detalle (`vetcare.sales` + `vetcare.sale_items` + `vetcare.products`)
 * Implementación de las operaciones en `src/models/sale.model.js`, `src/models/product.model.js`, `src/controllers/sale.controller.js` y `src/routes/sale.routes.js`: consulta del catálogo de productos (`GET /api/products`), listado consolidado de ventas con cliente, documento, método de pago, cantidad de productos y total mediante `JOIN` y `LEFT JOIN` (`GET /api/sales`), búsqueda por cliente o documento (`GET /api/sales?q=...`), consulta de venta con detalle (`GET /api/sales/:id`), registro transaccional (`BEGIN` / `COMMIT` / `ROLLBACK`) de cabecera y líneas de detalle (`POST /api/sales`), actualización transaccional (`PUT /api/sales/:id`) y anulación transaccional de detalle y cabecera (`DELETE /api/sales/:id`).
@@ -74,7 +74,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Manejo de Errores DB:** Captura de códigos `23505` (documento o correo duplicado), `23503` (cliente con mascotas o registros asociados que impiden su eliminación), `23502` (campos obligatorios) y `22P02` (formato de parámetro inválido), devolviendo respuestas JSON claras.
 * **Experiencia de Usuario (UI/UX):** Estilos en `src/public/css/style.css` con diseño responsivo, menú hamburguesa móvil, selectores desplegables personalizados, alertas visuales y modales de confirmación.
 
-#### Scripts SQL y Preguntas de Negocio (`sql/` y `README.md`)
+#### Scripts SQL y Preguntas de Negocio (`sql/`)
 * Elaboración de los scripts SQL en `sql/`: `sql/crud_clientes.sql`, `sql/crud_sales.sql`, `sql/reportes_clientes.sql` y `sql/reportes_sales.sql`.
 * **Preguntas de Negocio — Módulo de Clientes (`sql/reportes_clientes.sql`):**
   1. **JOIN de tres o más tablas:** ¿Qué clientes han comprado productos, en qué fecha y qué categoría de producto fue? (`vetcare.clients`, `vetcare.sales`, `vetcare.sale_items`, `vetcare.products`, `vetcare.categories`).
@@ -87,60 +87,103 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
   3. **Función + GROUP BY:** ¿Cuál es el volumen total vendido (`SUM`) y el precio promedio de venta histórico (`AVG`) para cada producto? (`vetcare.sale_items`, `vetcare.products`).
   4. **GROUP BY + HAVING:** ¿Cuáles son las facturas (ventas) mayoristas o de alto valor que incluyen más de 3 tipos de productos diferentes o cuyo total supere los $200.000? (`vetcare.sales`, `vetcare.clients`, `vetcare.sale_items`).
 
-### ⏳ Avance 3
+### ⏳ Avance 3: Reportes en la App, Entrega Final y Demostración
+* Conexión de los reportes de clientes y ventas al backend MVC (`models/`, `controllers/`, `routes/`) y vista web de reportes.
+* Demostración en vivo del CRUD, manejo de errores y consultas SQL de reportes.
 
 ---
 
 ## 📸 Capturas de Pantalla
 
-### Avance 1 (Neon, Backend y Control de Versiones)
-* **Rama de producción en Neon:** `<!-- ![Resumen de la rama producción en Neon](ruta/a/neon.png) -->`
-* **Bases de datos en Neon:** `<!-- ![Vista general de bases de datos en Neon](ruta/a/neonbasededatos.png) -->`
-* **Script 00 (Roles y BD):** `<!-- ![Script 00 en Neon](ruta/a/neonscripts00.png) -->`
-* **Script 01 (DDL):** `<!-- ![Script 01 DDL en Neon](ruta/a/neonscripts01.png) -->`
-* **Script 02 (DML):** `<!-- ![Script 02 DML en Neon](ruta/a/neonscripts02.png) -->`
-* **Script 03 (Permisos `vetcare_app`):** `<!-- ![Script 03 Permisos en Neon](ruta/a/neonscripts03.png) -->`
-* **Consulta de roles (`pg_roles`):** `<!-- ![Consulta pg_roles](ruta/a/neonconsultaroles.png) -->`
-* **Consulta de conteo en `pets`:** `<!-- ![Consulta SELECT COUNT(*) FROM pets](ruta/a/neonconsulta.png) -->`
-* **Repositorio en GitHub:** `<!-- ![Repositorio vetcare-equipo en GitHub](ruta/a/github.png) -->`
-* **Prueba inicial `GET /api/clients`:** `<!-- ![Respuesta JSON GET /api/clients](ruta/a/prueba.png) -->`
+### Avance 1 — Neon, Backend y Control de Versiones
+* **Rama de producción en Neon:**
+  ![Resumen de la rama producción en Neon](docs/capturas/neon.png)
+* **Bases de datos en Neon:**
+  ![Vista general de bases de datos en Neon](docs/capturas/neonbasededatos.png)
+* **Script 00 (Roles y BD):**
+  ![Script 00 en Neon](docs/capturas/neonscripts00.png)
+* **Script 01 (DDL):**
+  ![Script 01 DDL en Neon](docs/capturas/neonscripts01.png)
+* **Script 02 (DML):**
+  ![Script 02 DML en Neon](docs/capturas/neonscripts02.png)
+* **Script 03 (Permisos `vetcare_app`):**
+  ![Script 03 Permisos en Neon](docs/capturas/neonscripts03.png)
+* **Consulta de roles (`pg_roles`):**
+  ![Consulta pg_roles](docs/capturas/neonconsultaroles.png)
+* **Consulta de conteo en `pets`:**
+  ![Consulta SELECT COUNT(*) FROM pets](docs/capturas/neonconsulta.png)
+* **Repositorio en GitHub:**
+  ![Repositorio vetcare-equipo en GitHub](docs/capturas/github.png)
+* **Prueba inicial `GET /api/clients`:**
+  ![Respuesta JSON GET /api/clients](docs/capturas/prueba.png)
+* **Segunda prueba de endpoints:**
+  ![Prueba 2](docs/capturas/prueba2.png)
 
-### Avance 2 — Módulo de Clientes (Figuras 1 a 15 del Informe)
-* **Figura 1 — Listado principal de clientes (`index.html`):** `<!-- ![Figura 1](ruta/a/figura-01.png) -->`
-* **Figura 2 — Selector de paginación en clientes:** `<!-- ![Figura 2](ruta/a/figura-02.png) -->`
-* **Figura 3 — Listado paginado (5 por página):** `<!-- ![Figura 3](ruta/a/figura-03.png) -->`
-* **Figura 4 — Formulario nuevo cliente (`form.html`):** `<!-- ![Figura 4](ruta/a/figura-04.png) -->`
-* **Figura 5 — Validación de campos obligatorios:** `<!-- ![Figura 5](ruta/a/figura-05.png) -->`
-* **Figura 6 — Datos completos de nuevo cliente:** `<!-- ![Figura 6](ruta/a/figura-06.png) -->`
-* **Figura 7 — Cliente creado en listado (`POST /api/clients`):** `<!-- ![Figura 7](ruta/a/figura-07.png) -->`
-* **Figura 8 — Carga de cliente para editar (`GET /api/clients/:id`):** `<!-- ![Figura 8](ruta/a/figura-08.png) -->`
-* **Figura 9 — Modificación en formulario de edición:** `<!-- ![Figura 9](ruta/a/figura-09.png) -->`
-* **Figura 10 — Cambios actualizados en tabla (`PUT /api/clients/:id`):** `<!-- ![Figura 10](ruta/a/figura-10.png) -->`
-* **Figura 11 — Ingreso de documento en buscador:** `<!-- ![Figura 11](ruta/a/figura-11.png) -->`
-* **Figura 12 — Resultado filtrado (`GET /api/clients?q=...`):** `<!-- ![Figura 12](ruta/a/figura-12.png) -->`
-* **Figura 13 — Modal de confirmación de eliminación:** `<!-- ![Figura 13](ruta/a/figura-13.png) -->`
-* **Figura 14 — Eliminación exitosa (`DELETE /api/clients/:id`):** `<!-- ![Figura 14](ruta/a/figura-14.png) -->`
-* **Figura 15 — Error `23503` por mascotas asociadas:** `<!-- ![Figura 15](ruta/a/figura-15.png) -->`
+### Avance 2 — Estructura MVC
+* **Árbol de carpetas MVC en VS Code:**
+  ![Estructura MVC en VS Code](docs/capturas/modelo%20MVC.png)
 
-### Avance 2 — Módulo de Ventas (Figuras 16 a 29 del Informe)
-* **Figura 16 — Listado principal de ventas (`sales.html`):** `<!-- ![Figura 16](ruta/a/figura-16.png) -->`
-* **Figura 17 — Selector de cantidad de ventas:** `<!-- ![Figura 17](ruta/a/figura-17.png) -->`
-* **Figura 18 — Listado paginado de ventas (5 por página):** `<!-- ![Figura 18](ruta/a/figura-18.png) -->`
-* **Figura 19 — Búsqueda de ventas por documento:** `<!-- ![Figura 19](ruta/a/figura-19.png) -->`
-* **Figura 20 — Resultados filtrados por cliente:** `<!-- ![Figura 20](ruta/a/figura-20.png) -->`
-* **Figura 21 — Formulario de nueva venta (`form-sale.html`):** `<!-- ![Figura 21](ruta/a/figura-21.png) -->`
-* **Figura 22 — Selección de cliente en venta:** `<!-- ![Figura 22](ruta/a/figura-22.png) -->`
-* **Figura 23 — Selección de método de pago:** `<!-- ![Figura 23](ruta/a/figura-23.png) -->`
-* **Figura 24 — Selección de producto (`GET /api/products`):** `<!-- ![Figura 24](ruta/a/figura-24.png) -->`
-* **Figura 25 — Filas dinámicas, subtotales y total:** `<!-- ![Figura 25](ruta/a/figura-25.png) -->`
-* **Figura 26 — Eliminación de fila y registro (`POST /api/sales`):** `<!-- ![Figura 26](ruta/a/figura-26.png) -->`
-* **Figura 27 — Nueva venta reflejada en `sales.html`:** `<!-- ![Figura 27](ruta/a/figura-27.png) -->`
-* **Figura 28 — Modal de confirmación para anular venta:** `<!-- ![Figura 28](ruta/a/figura-28.png) -->`
-* **Figura 29 — Anulación transaccional exitosa (`DELETE /api/sales/:id`):** `<!-- ![Figura 29](ruta/a/figura-29.png) -->`
+### Avance 2 — Módulo de Clientes
+* **Listado principal de clientes (`index.html`):**
+  ![Listado de clientes](docs/capturas/clientes.png)
+* **Selector de orden/paginación en clientes:**
+  ![Selector de paginación en clientes](docs/capturas/selecionarordenclientes.png)
+* **Listado paginado (5 por página):**
+  ![Listado paginado 5 clientes](docs/capturas/selecionar5clientes.png)
+* **Formulario nuevo cliente (`form.html`):**
+  ![Formulario nuevo cliente](docs/capturas/nuevocliente.png)
+* **Validación de campos obligatorios:**
+  ![Falta dato en nuevo cliente](docs/capturas/faltadatonuevocliente.png)
+* **Datos completos de nuevo cliente:**
+  ![Datos nuevo cliente](docs/capturas/datosnuevocliente.png)
+* **Cliente creado en listado (`POST /api/clients`):**
+  ![Confirmar cliente nuevo](docs/capturas/confirmarclientenuevo.png)
+* **Carga de cliente para editar (`GET /api/clients/:id`):**
+  ![Editar cliente](docs/capturas/editarcliente.png)
+* **Modificación en formulario de edición:**
+  ![Cambiar dato editar cliente](docs/capturas/cambiardatoeditarcliente.png)
+* **Cambios actualizados en tabla (`PUT /api/clients/:id`):**
+  ![Confirmar editar cliente](docs/capturas/confirmareditarcliente.png)
+* **Ingreso de documento en buscador:**
+  ![Buscar por documento](docs/capturas/buscarpordocumento.png)
+* **Resultado filtrado (`GET /api/clients?q=...`):**
+  ![Verificar la búsqueda](docs/capturas/verificarlabusqueda.png)
+* **Modal de confirmación de eliminación:**
+  ![Eliminar cliente](docs/capturas/eliminarcliente.png)
+* **Eliminación exitosa (`DELETE /api/clients/:id`):**
+  ![Mensaje cliente eliminado](docs/capturas/mensajeclienteeliminado.png)
+* **Error `23503` por mascotas asociadas:**
+  ![Error integridad referencial cliente](docs/capturas/casocontrariomensajenopuede.png)
 
-### Avance 2 — Estructura MVC y Arranque del Servidor
-* **Árbol de carpetas MVC en VS Code:** `<!-- ![Estructura MVC en VS Code](ruta/a/estructura-mvc.png) -->`
-* **Servidor corriendo (`npm run dev` en `http://localhost:3000`):** `<!-- ![Servidor corriendo en puerto 3000](ruta/a/servidor-3000.png) -->`
+### Avance 2 — Módulo de Ventas
+* **Listado principal de ventas (`sales.html`):**
+  ![Listado de ventas](docs/capturas/ventas.png)
+* **Selector de cantidad de ventas:**
+  ![Selector orden ventas](docs/capturas/seleccionarordenventas.png)
+* **Listado paginado de ventas (5 por página):**
+  ![Seleccionar 5 ventas](docs/capturas/seleccionar5ventas.png)
+* **Búsqueda de ventas por documento:**
+  ![Buscar por documento ventas](docs/capturas/buscarpordocumentoventasdec.png)
+* **Resultados filtrados por cliente:**
+  ![Validar búsqueda ventas](docs/capturas/validarbusqueda.png)
+* **Formulario de nueva venta (`form-sale.html`):**
+  ![Registrar nueva venta](docs/capturas/regustrarnuevaventa.png)
+* **Selección de cliente en venta:**
+  ![Seleccionar cliente registrar](docs/capturas/seleccionarclienteregistrar.png)
+* **Selección de método de pago:**
+  ![Seleccionar método de pago registrar](docs/capturas/seleccionarmetodopagoregistr.png)
+* **Selección de producto (`GET /api/products`):**
+  ![Seleccionar producto registrar](docs/capturas/seleccionarproductoregistrar.png)
+* **Filas dinámicas, subtotales y total:**
+  ![Agregar producto registrar](docs/capturas/agregarproductoregistrar.png)
+* **Eliminación de fila y registro (`POST /api/sales`):**
+  ![Eliminar producto agregado](docs/capturas/eliminarproductoagregadoyco.png)
+* **Nueva venta reflejada en `sales.html`:**
+  ![Verificar venta hecha](docs/capturas/verificarventahecha.png)
+* **Modal de confirmación para anular venta:**
+  ![Anular venta](docs/capturas/anularventa.png)
+* **Anulación transaccional exitosa (`DELETE /api/sales/:id`):**
+  ![Mensaje de venta anulada](docs/capturas/mensajedeventaanulada.png)
 
 ---
 
