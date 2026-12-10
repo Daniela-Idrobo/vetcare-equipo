@@ -373,14 +373,29 @@ function escapeHtml(value) {
 
 function formatDate(rawDate) {
     if (!rawDate) return '-';
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    if (isoMatch) {
+        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    }
     const d = new Date(rawDate);
-    return Number.isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString('es-CO');
+    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
 }
 
 function toIsoDate(rawDate) {
     if (!rawDate) return '';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const year = rawDate.getFullYear();
+        const month = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const day = String(rawDate.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(str);
+    if (isoMatch) return isoMatch[1];
+
     const d = new Date(rawDate);
-    if (Number.isNaN(d.getTime())) return String(rawDate).slice(0, 10);
+    if (Number.isNaN(d.getTime())) return str.slice(0, 10);
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
