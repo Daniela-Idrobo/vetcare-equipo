@@ -8,6 +8,20 @@
 * Joel Camilo Terán Gallardo
 * Daniela Idrobo Cardozo
 
+## 📑 Índice
+* [Descripción del Proyecto](#-descripción-del-proyecto)
+* [Tecnologías Utilizadas](#-tecnologías-utilizadas)
+* [Arquitectura y Seguridad](#-arquitectura-y-seguridad)
+* [Progreso del Proyecto](#-progreso-del-proyecto)
+  * [Avance 1](#-avance-1-base-de-datos-y-listado-relacional)
+  * [Avance 2](#-avance-2-crud-completo-transacciones-mvc-y-frontend-responsivo)
+  * [Avance 3](#-avance-3-reportes-en-la-app-entrega-final-y-demostración)
+* [Capturas de Pantalla](#-capturas-de-pantalla)
+  * [Avance 1](#-avance-1--neon-backend-y-control-de-versiones)
+  * [Avance 2](#-avance-2--estructura-mvc)
+  * [Avance 3](#-avance-3--reportes-búsquedas-filtros-y-gráficas)
+* [Instalación y Uso Local](#-instalación-y-uso-local)
+
 ---
 
 ## 🎯 Descripción del Proyecto
