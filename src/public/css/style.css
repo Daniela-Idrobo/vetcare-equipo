@@ -227,6 +227,10 @@ input[type="date"]::-webkit-inner-spin-button {
     width: 100%;
 }
 
+.vetcare-date-native-hidden {
+    display: none !important;
+}
+
 .vetcare-date-input {
     padding-right: 36px !important;
     cursor: pointer;
@@ -236,7 +240,8 @@ input[type="date"]::-webkit-inner-spin-button {
     border-radius: 6px;
 }
 
-.vetcare-date-btn {
+.vetcare-date-btn,
+.vetcare-date-icon-btn {
     position: absolute;
     right: 6px;
     top: 50%;
@@ -255,12 +260,14 @@ input[type="date"]::-webkit-inner-spin-button {
     transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
-.vetcare-date-btn:hover {
+.vetcare-date-btn:hover,
+.vetcare-date-icon-btn:hover {
     background: rgba(0, 95, 115, 0.18);
     transform: translateY(-50%) scale(1.05);
 }
 
-.vetcare-date-icon {
+.vetcare-date-icon,
+.vetcare-date-icon-btn img {
     width: 100%;
     height: 100%;
     object-fit: contain;
@@ -270,9 +277,8 @@ input[type="date"]::-webkit-inner-spin-button {
 
 .vetcare-calendar-popup {
     position: absolute;
-    top: calc(100% + 6px);
-    left: 0;
-    width: 280px;
+    width: 300px;
+    max-width: calc(100vw - 16px);
     background: white;
     border: 1px solid var(--primary-color);
     border-radius: 8px;
@@ -282,14 +288,118 @@ input[type="date"]::-webkit-inner-spin-button {
     user-select: none;
 }
 
+.vetcare-calendar-header,
 .vetcare-cal-header {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px;
+    min-width: 0;
     margin-bottom: 10px;
     padding-bottom: 8px;
     border-bottom: 1px solid #e2e8f0;
+}
+
+.vetcare-calendar-combo-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #f8fafc;
+    color: var(--primary-color);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.vetcare-calendar-combo-btn:hover,
+.vetcare-calendar-combo-btn.active {
+    border-color: var(--primary-color);
+    background-color: rgba(0, 95, 115, 0.1);
+}
+
+.vetcare-calendar-combo-btn .combo-caret {
+    font-size: 10px;
+    opacity: 0.85;
+}
+
+.vetcare-calendar-year-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background-color: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 2px 4px;
+}
+
+.vetcare-calendar-year-label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary-color);
+    min-width: 38px;
+    text-align: center;
+}
+
+.vetcare-calendar-mini-nav {
+    background: transparent;
+    color: var(--primary-color);
+    border: none;
+    border-radius: 4px;
+    width: 20px;
+    height: 22px;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.vetcare-calendar-mini-nav:hover:not(:disabled) {
+    background: rgba(0, 95, 115, 0.14);
+}
+
+.vetcare-calendar-mini-nav:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.vetcare-calendar-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 6px 0;
+}
+
+.vetcare-calendar-picker-item {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: var(--text-color);
+    border-radius: 6px;
+    padding: 8px 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.vetcare-calendar-picker-item:hover:not(:disabled) {
+    background: rgba(0, 95, 115, 0.14);
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.vetcare-calendar-picker-item.selected {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: #ffffff;
 }
 
 .vetcare-cal-title {
@@ -299,6 +409,7 @@ input[type="date"]::-webkit-inner-spin-button {
     text-transform: capitalize;
 }
 
+.vetcare-calendar-nav,
 .vetcare-cal-nav-btn {
     background: #f1f5f9;
     color: var(--primary-color);
@@ -306,17 +417,32 @@ input[type="date"]::-webkit-inner-spin-button {
     border-radius: 5px;
     width: 28px;
     height: 28px;
+    font-size: 15px;
     font-weight: bold;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
     transition: all 0.15s ease;
 }
 
-.vetcare-cal-nav-btn:hover {
+.vetcare-calendar-nav:hover:not(:disabled),
+.vetcare-cal-nav-btn:hover:not(:disabled) {
     background: var(--primary-color);
     color: white;
     border-color: var(--primary-color);
 }
 
+.vetcare-calendar-nav:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+.vetcare-calendar-weekdays,
+.vetcare-calendar-days,
 .vetcare-cal-weekdays,
 .vetcare-cal-days {
     display: grid;
@@ -325,6 +451,7 @@ input[type="date"]::-webkit-inner-spin-button {
     text-align: center;
 }
 
+.vetcare-calendar-weekdays span,
 .vetcare-cal-weekdays span {
     font-size: 11px;
     font-weight: 700;
@@ -332,6 +459,7 @@ input[type="date"]::-webkit-inner-spin-button {
     padding: 4px 0;
 }
 
+.vetcare-calendar-day,
 .vetcare-cal-day {
     border: none;
     background: transparent;
@@ -344,27 +472,43 @@ input[type="date"]::-webkit-inner-spin-button {
     transition: all 0.15s ease;
 }
 
+.vetcare-calendar-day:hover:not(:disabled),
 .vetcare-cal-day:hover:not(:disabled) {
     background: rgba(0, 95, 115, 0.14);
     color: var(--primary-color);
     font-weight: 700;
 }
 
+.vetcare-calendar-day.other-month,
 .vetcare-cal-day.muted {
     color: #cbd5e1;
 }
 
+.vetcare-calendar-day.today,
 .vetcare-cal-day.today {
     border: 1px solid var(--primary-color);
     font-weight: 700;
 }
 
+.vetcare-calendar-day.selected,
 .vetcare-cal-day.selected {
     background: var(--primary-color);
     color: white;
     font-weight: 700;
 }
 
+.vetcare-calendar-day.disabled,
+.vetcare-calendar-day:disabled,
+.vetcare-calendar-picker-item.disabled,
+.vetcare-calendar-picker-item:disabled {
+    color: #cbd5e1 !important;
+    background-color: transparent !important;
+    cursor: not-allowed !important;
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+.vetcare-calendar-footer,
 .vetcare-cal-footer {
     display: flex;
     justify-content: space-between;
@@ -374,6 +518,7 @@ input[type="date"]::-webkit-inner-spin-button {
     border-top: 1px solid #e2e8f0;
 }
 
+.vetcare-calendar-action,
 .vetcare-cal-action {
     background: none;
     border: none;
@@ -384,18 +529,22 @@ input[type="date"]::-webkit-inner-spin-button {
     border-radius: 4px;
 }
 
+.vetcare-calendar-action.clear,
 .vetcare-cal-action.clear {
     color: var(--danger-color);
 }
 
+.vetcare-calendar-action.clear:hover,
 .vetcare-cal-action.clear:hover {
     background: rgba(174, 32, 18, 0.08);
 }
 
+.vetcare-calendar-action.today,
 .vetcare-cal-action.today-btn {
     color: var(--primary-color);
 }
 
+.vetcare-calendar-action.today:hover,
 .vetcare-cal-action.today-btn:hover {
     background: rgba(0, 95, 115, 0.1);
 }
