@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 
 const {
-    getAllProducts,
+    getProducts,
     getAllSales,
     getSaleById,
     createSale,
@@ -11,7 +11,7 @@ const {
 } = require('../controllers/sale.controller');
 
 // Productos para el formulario de ventas
-router.get('/products', getAllProducts);
+router.get('/products', getProducts);
 
 // Operaciones CRUD de ventas
 router.get('/sales', getAllSales);
