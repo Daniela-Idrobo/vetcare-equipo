@@ -28,8 +28,19 @@ function escapeHtml(value) {
 
 function formatDate(rawDate) {
     if (!rawDate) return '-';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const d = String(rawDate.getDate()).padStart(2, '0');
+        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const y = rawDate.getFullYear();
+        return `${d}/${m}/${y}`;
+    }
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    if (isoMatch) {
+        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    }
     const d = new Date(rawDate);
-    return Number.isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString('es-CO');
+    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
