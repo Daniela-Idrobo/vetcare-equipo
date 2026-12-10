@@ -140,10 +140,11 @@ const REPORTS_CONFIG = {
     },
     'top-spenders': {
         title: '¿Qué clientes han gastado más de $500.000 en total en la tienda de la clínica?',
-        subtitle: 'Filtra por nombre del cliente o ajusta el monto mínimo acumulado.',
+        subtitle: 'Filtra por nombre del cliente o ajusta el monto mínimo acumulado (mínimo $500.000).',
         placeholder: 'Buscar cliente...',
         endpoint: '/clients/top-spenders',
         defaultMinAmount: 500000,
+        minAllowedAmount: 500000,
         filters: ['minAmount'],
         chart: {
             type: 'bar',
@@ -167,8 +168,9 @@ const REPORTS_CONFIG = {
         matches: (r, { q, minAmount }) => {
             const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase();
             const spent = Number(r.total_spent) || 0;
+            const effectiveMin = Number.isFinite(minAmount) ? Math.max(minAmount, 500000) : 500000;
             if (q && !fullName.includes(q)) return false;
-            if (Number.isFinite(minAmount) && minAmount > 0 && spent < minAmount) return false;
+            if (spent < effectiveMin) return false;
             return true;
         },
         summarize: (rows) => {
@@ -297,10 +299,11 @@ const REPORTS_CONFIG = {
     },
     'high-value-sales': {
         title: '¿Cuáles son las facturas (ventas) mayoristas o de alto valor que incluyen más de 3 productos diferentes o cuyo total supere los $200.000?',
-        subtitle: 'Filtra por cliente, rango de fechas o monto mínimo de la factura.',
+        subtitle: 'Filtra por cliente, rango de fechas o monto mínimo de la factura (mínimo $200.000).',
         placeholder: 'Buscar cliente...',
         endpoint: '/sales/high-value',
         defaultMinAmount: 200000,
+        minAllowedAmount: 200000,
         filters: ['dateRange', 'minAmount'],
         chart: {
             type: 'bar',
@@ -329,11 +332,12 @@ const REPORTS_CONFIG = {
             const client = String(r.client_name || '').toLowerCase();
             const total = Number(r.sale_total_value) || 0;
             const rowDate = toIsoDate(r.sold_at);
+            const effectiveMin = Number.isFinite(minAmount) ? Math.max(minAmount, 200000) : 200000;
 
             if (q && !client.includes(q)) return false;
             if (dateFrom && (!rowDate || rowDate < dateFrom)) return false;
             if (dateTo && (!rowDate || rowDate > dateTo)) return false;
-            if (Number.isFinite(minAmount) && minAmount > 0 && total < minAmount) return false;
+            if (total < effectiveMin) return false;
             return true;
         },
         summarize: (rows) => {
@@ -404,6 +408,36 @@ function hideReportWarning() {
     box.textContent = '';
 }
 
+function validateAndAdjustMinAmount({ adjustIfBelow = false } = {}) {
+    const cfg = REPORTS_CONFIG[activeReportKey];
+    const minAmountInput = document.getElementById('reportMinAmountFilter');
+    if (!cfg || !minAmountInput || typeof cfg.minAllowedAmount !== 'number') {
+        return { belowFloor: false, message: '' };
+    }
+
+    const raw = minAmountInput.value.trim();
+    if (raw === '') {
+        if (adjustIfBelow) {
+            minAmountInput.value = String(cfg.minAllowedAmount);
+        }
+        return { belowFloor: false, message: '' };
+    }
+
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < cfg.minAllowedAmount) {
+        const formattedFloor = formatMoney(cfg.minAllowedAmount);
+        if (adjustIfBelow) {
+            minAmountInput.value = String(cfg.minAllowedAmount);
+        }
+        return {
+            belowFloor: true,
+            message: `El monto mínimo para este reporte no puede ser inferior a ${formattedFloor}.`,
+        };
+    }
+
+    return { belowFloor: false, message: '' };
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const menuToggle = document.getElementById('menuToggle');
     const mainNav = document.getElementById('mainNav');
@@ -458,41 +492,56 @@ document.addEventListener('DOMContentLoaded', () => {
     const minAmountInput = document.getElementById('reportMinAmountFilter');
     const minStockInput = document.getElementById('reportMinStockFilter');
 
-    const triggerFilterUpdate = () => {
+    const triggerFilterUpdate = (adjustMinOnCommit = false) => {
+        if (adjustMinOnCommit) {
+            validateAndAdjustMinAmount({ adjustIfBelow: true });
+        }
         applyClientSideFilters();
         updateClearButtonVisibility();
     };
 
     searchInput?.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(triggerFilterUpdate, 200);
+        searchDebounceTimer = setTimeout(() => triggerFilterUpdate(false), 200);
     });
 
     searchInput?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
             clearTimeout(searchDebounceTimer);
-            triggerFilterUpdate();
+            triggerFilterUpdate(true);
         }
     });
 
     searchBtn?.addEventListener('click', () => {
         clearTimeout(searchDebounceTimer);
-        triggerFilterUpdate();
+        triggerFilterUpdate(true);
     });
 
-    dateFromInput?.addEventListener('change', triggerFilterUpdate);
-    dateToInput?.addEventListener('change', triggerFilterUpdate);
-    categorySelect?.addEventListener('change', triggerFilterUpdate);
+    dateFromInput?.addEventListener('change', () => triggerFilterUpdate(false));
+    dateToInput?.addEventListener('change', () => triggerFilterUpdate(false));
+    categorySelect?.addEventListener('change', () => triggerFilterUpdate(false));
+
+    minAmountInput?.addEventListener('blur', () => {
+        triggerFilterUpdate(true);
+    });
+
+    minAmountInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(searchDebounceTimer);
+            triggerFilterUpdate(true);
+        }
+    });
 
     minAmountInput?.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(triggerFilterUpdate, 200);
+        searchDebounceTimer = setTimeout(() => triggerFilterUpdate(false), 200);
     });
 
     minStockInput?.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(triggerFilterUpdate, 200);
+        searchDebounceTimer = setTimeout(() => triggerFilterUpdate(false), 200);
     });
 
     clearBtn?.addEventListener('click', () => {
@@ -516,10 +565,17 @@ function configureFilterInputsForActiveReport() {
     const dateToGroup = document.getElementById('dateToGroup');
     const categoryGroup = document.getElementById('categoryGroup');
     const minAmountGroup = document.getElementById('minAmountGroup');
+    const minAmountInput = document.getElementById('reportMinAmountFilter');
     const minStockGroup = document.getElementById('minStockGroup');
 
     if (searchInput) {
         searchInput.placeholder = cfg.placeholder || 'Buscar...';
+    }
+
+    if (minAmountInput) {
+        minAmountInput.min = '0';
+        const minFloor = typeof cfg.minAllowedAmount === 'number' ? cfg.minAllowedAmount : 200000;
+        minAmountInput.placeholder = `Ej. ${minFloor}`;
     }
 
     const activeFilters = new Set(cfg.filters || []);
@@ -598,6 +654,7 @@ function updateClearButtonVisibility() {
     const clearBtn = document.getElementById('clearSearchBtn');
     if (!clearBtn) return;
 
+    const cfg = REPORTS_CONFIG[activeReportKey];
     const q = document.getElementById('searchInput')?.value.trim() || '';
     const dateFrom = document.getElementById('reportDateFrom')?.value || '';
     const dateTo = document.getElementById('reportDateTo')?.value || '';
@@ -605,7 +662,12 @@ function updateClearButtonVisibility() {
     const minAmount = document.getElementById('reportMinAmountFilter')?.value.trim() || '';
     const minStock = document.getElementById('reportMinStockFilter')?.value.trim() || '';
 
-    const hasAnyFilter = Boolean(q || dateFrom || dateTo || category || minAmount || minStock);
+    const isDefaultMinAmount =
+        cfg?.defaultMinAmount !== undefined && minAmount === String(cfg.defaultMinAmount);
+
+    const hasAnyFilter = Boolean(
+        q || dateFrom || dateTo || category || (minAmount && !isDefaultMinAmount) || minStock
+    );
     clearBtn.classList.toggle('hidden', !hasAnyFilter);
 }
 
@@ -774,10 +836,16 @@ function applyClientSideFilters() {
     const minAmount = minAmountRaw !== '' ? Number(minAmountRaw) : NaN;
     const minStock = minStockRaw !== '' ? Number(minStockRaw) : NaN;
 
+    const minCheck = validateAndAdjustMinAmount({ adjustIfBelow: false });
     const invalidDateRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
+
     if (invalidDateRange) {
         setDateRangeInvalidState(true);
         showReportWarning('Rango de fechas inválido: la fecha "Desde" no puede ser posterior a la fecha "Hasta".');
+        filteredReportRows = [];
+    } else if (minCheck.belowFloor) {
+        clearDateRangeInvalidState();
+        showReportWarning(minCheck.message);
         filteredReportRows = [];
     } else {
         clearDateRangeInvalidState();
@@ -803,7 +871,13 @@ function applyClientSideFilters() {
     currentPage = 1;
     renderReportHeaders(cfg.headers);
     updateReportSummary();
-    renderReportTable(invalidDateRange ? 'Corrige el rango de fechas para ver los registros.' : null);
+    renderReportTable(
+        invalidDateRange
+            ? 'Corrige el rango de fechas para ver los registros.'
+            : minCheck.belowFloor
+                ? `${minCheck.message} Ajusta el monto o sal del campo para restablecerlo.`
+                : null
+    );
     if (isChartVisible) {
         renderActiveReportChart();
     }
