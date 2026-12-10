@@ -231,7 +231,9 @@ async function loadClients(query = '', date = '') {
         const json = await response.json().catch(() => ({}));
 
         if (response.ok && json.ok && Array.isArray(json.data)) {
-            allClientsData = json.data;
+            allClientsData = json.data.slice().sort((a, b) =>
+               new Date(b.created_at) - new Date(a.created_at) || b.id - a.id
+            );
             currentPage = 1;
             renderClientsTable();
         } else {
