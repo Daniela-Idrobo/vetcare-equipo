@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VetCare - Ventas</title>
+    <title>VetCare - Gestión de Ventas</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -20,17 +20,20 @@
             <nav class="main-nav" id="mainNav">
                 <a href="/index.html">Clientes</a>
                 <a href="/sales.html" class="active">Ventas (Tienda)</a>
+                <a href="/reports.html">Reportes</a>
             </nav>
         </header>
 
         <main>
+            <div id="messageBox" class="alert hidden" role="alert"></div>
+
             <div class="toolbar">
                 <div class="search-box">
                     <input type="text" id="searchInput" placeholder="Buscar por documento">
+                    <input type="date" id="dateFilter" title="Filtrar por fecha de venta" aria-label="Filtrar por fecha de venta">
                     <button type="button" id="searchBtn" class="btn btn-secondary">Buscar</button>
                     <button type="button" id="clearSearchBtn" class="btn btn-text hidden">Limpiar</button>
 
-                    <!-- Selector de cantidad de registros -->
                     <div class="custom-select" id="limitDropdown">
                         <button type="button" class="custom-select-trigger" id="limitTrigger" aria-expanded="false">
                             <span id="limitLabel">Todos</span>
@@ -44,10 +47,9 @@
                         </ul>
                     </div>
                 </div>
+
                 <a href="/form-sale.html" class="btn btn-primary">+ Nueva Venta</a>
             </div>
-
-            <div id="messageBox" class="alert hidden"></div>
 
             <table class="data-table">
                 <thead>
@@ -56,17 +58,16 @@
                         <th>Cliente</th>
                         <th>Documento</th>
                         <th>Método de Pago</th>
-                        <th>Cant. Productos</th>
-                        <th>Total ($)</th>
+                        <th class="center-col">Cant. Productos</th>
+                        <th class="num-col">Total ($)</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody id="salesTableBody">
-                    <tr><td colspan="7" class="loading">Cargando ventas...</td></tr>
+                    <tr><td colspan="7" class="loading">Cargando...</td></tr>
                 </tbody>
             </table>
 
-            <!-- Controles de Paginación -->
             <div class="pagination">
                 <button type="button" id="prevBtn" class="btn btn-secondary" disabled>← <span class="hide-mobile">Anterior</span></button>
                 <span id="pageInfo">Pág 1 de 1</span>
@@ -75,18 +76,18 @@
         </main>
     </div>
 
-    <!-- Modal de confirmación -->
-    <div id="deleteModal" class="modal hidden">
+    <div id="cancelModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
         <div class="modal-content">
-            <h2 class="modal-title">Confirmar Anulación</h2>
+            <h2 id="cancelModalTitle" class="modal-title">Confirmar Anulación</h2>
             <p>¿Estás seguro de que deseas anular esta venta? Esto borrará también el detalle de los productos.</p>
             <div class="modal-actions">
-                <button type="button" id="cancelDeleteBtn" class="btn btn-secondary">Cancelar</button>
-                <button type="button" id="confirmDeleteBtn" class="btn btn-primary" style="background-color: var(--danger-color);">Sí, anular</button>
+                <button type="button" id="closeCancelBtn" class="btn btn-secondary">Cancelar</button>
+                <button type="button" id="confirmCancelBtn" class="btn btn-primary">Sí, anular</button>
             </div>
         </div>
     </div>
 
+    <script src="/js/datepicker.js"></script>
     <script src="/js/sales.js"></script>
 </body>
 </html>

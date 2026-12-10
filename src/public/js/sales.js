@@ -1,15 +1,23 @@
+// =====================================================================
+//  VetCare - Equipo 5 (Frontend Módulo de Ventas)
+//  Maneja el listado de ventas (sales.html) con búsqueda por cliente
+//  o documento y filtro por fecha, y el formulario de nueva venta con
+//  selectores personalizados .custom-select, precio unitario
+//  bloqueado según producto elegido, mensajes de error individuales y
+//  autoocultamiento de mensajes de éxito.
+// =====================================================================
+
 const API_SALES_URL = '/api/sales';
 const API_CLIENTS_URL = '/api/clients';
 const API_PRODUCTS_URL = '/api/products';
 
-let productsCache = [];
-let saleIdToDelete = null;
-let productRowCounter = 0;
-
-// VARIABLES PARA PAGINACIÓN DE VENTAS
 let allSalesData = [];
+let availableProducts = [];
 let currentPage = 1;
 let itemsPerPage = 1000;
+let saleIdToCancel = null;
+let searchDebounceTimer = null;
+let saleAlertTimeoutId = null;
 
 function escapeHtml(value) {
     return String(value ?? '')
@@ -20,8 +28,43 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function formatDate(rawDate) {
+    if (!rawDate) return '-';
+    const d = new Date(rawDate);
+    return Number.isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString('es-CO');
+}
+
+function formatMoney(amount) {
+    const num = Number(amount);
+    return Number.isFinite(num) ? `$${num.toLocaleString('es-CO')}` : '$0';
+}
+
+function formatNumberPlain(amount) {
+    const num = Number(amount);
+    return Number.isFinite(num)
+        ? num.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : '0.00';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    // === LÓGICA DEL MENÚ HAMBURGUESA MÓVIL ===
+    initMobileMenu();
+
+    const isSalesList = document.getElementById('salesTableBody') !== null;
+    const isSaleForm = document.getElementById('saleForm') !== null;
+
+    if (isSalesList) {
+        initSalesListPage();
+    }
+
+    if (isSaleForm) {
+        initSaleFormPage();
+    }
+});
+
+// ---------------------------------------------------------------------
+// Menú de navegación responsivo en móviles
+// ---------------------------------------------------------------------
+function initMobileMenu() {
     const menuToggle = document.getElementById('menuToggle');
     const mainNav = document.getElementById('mainNav');
 
@@ -31,313 +74,206 @@ document.addEventListener('DOMContentLoaded', () => {
             menuToggle.classList.toggle('open');
         });
     }
-
-    const salesTableBody = document.getElementById('salesTableBody');
-    const saleForm = document.getElementById('saleForm');
-
-    // ==========================================
-    // LÓGICA: LISTADO DE VENTAS (sales.html)
-    // ==========================================
-    if (salesTableBody) {
-        loadSales();
-
-        const searchBtn = document.getElementById('searchBtn');
-        const clearBtn = document.getElementById('clearSearchBtn');
-        const searchInput = document.getElementById('searchInput');
-
-        // Elementos de Paginación
-        const limitDropdown = document.getElementById('limitDropdown');
-        const limitTrigger = document.getElementById('limitTrigger');
-        const limitMenu = document.getElementById('limitMenu');
-        const limitLabel = document.getElementById('limitLabel');
-        const prevBtn = document.getElementById('prevBtn');
-        const nextBtn = document.getElementById('nextBtn');
-
-        // Buscador
-        if (searchBtn && searchInput) {
-            searchBtn.addEventListener('click', () => {
-                const query = searchInput.value.trim();
-                if (query) {
-                    loadSales(query);
-                    clearBtn?.classList.remove('hidden');
-                }
-            });
-
-            searchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    searchBtn.click();
-                }
-            });
-        }
-
-        // Limpiar búsqueda
-        if (clearBtn && searchInput) {
-            clearBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                loadSales();
-                clearBtn.classList.add('hidden');
-            });
-        }
-
-        // Selector personalizado de cantidad de registros
-        if (limitDropdown && limitTrigger && limitMenu && limitLabel) {
-            limitTrigger.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const isOpen = !limitMenu.classList.contains('hidden');
-                closeAllCustomSelects(isOpen ? null : 'limitDropdown');
-                limitMenu.classList.toggle('hidden', isOpen);
-                limitDropdown.classList.toggle('open', !isOpen);
-                limitTrigger.setAttribute('aria-expanded', String(!isOpen));
-            });
-
-            limitMenu.querySelectorAll('.custom-select-option').forEach((option) => {
-                option.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    itemsPerPage = parseInt(option.dataset.value, 10) || 1000;
-                    currentPage = 1;
-                    limitLabel.textContent = option.textContent.trim();
-
-                    limitMenu.querySelectorAll('.custom-select-option').forEach((opt) => {
-                        opt.classList.remove('selected');
-                    });
-                    option.classList.add('selected');
-
-                    limitMenu.classList.add('hidden');
-                    limitDropdown.classList.remove('open');
-                    limitTrigger.setAttribute('aria-expanded', 'false');
-
-                    renderSalesTable();
-                });
-            });
-
-            document.addEventListener('click', () => {
-                closeAllCustomSelects();
-            });
-        }
-
-        // Botón Anterior
-        if (prevBtn) {
-            prevBtn.addEventListener('click', () => {
-                if (currentPage > 1) {
-                    currentPage--;
-                    renderSalesTable();
-                }
-            });
-        }
-
-        // Botón Siguiente
-        if (nextBtn) {
-            nextBtn.addEventListener('click', () => {
-                const totalPages = Math.ceil(allSalesData.length / itemsPerPage);
-                if (currentPage < totalPages) {
-                    currentPage++;
-                    renderSalesTable();
-                }
-            });
-        }
-
-        // Modal de Eliminación
-        const deleteModal = document.getElementById('deleteModal');
-        document.getElementById('cancelDeleteBtn')?.addEventListener('click', () => {
-            deleteModal?.classList.add('hidden');
-            saleIdToDelete = null;
-        });
-
-        document.getElementById('confirmDeleteBtn')?.addEventListener('click', async () => {
-            if (!saleIdToDelete) return;
-            deleteModal?.classList.add('hidden');
-            try {
-                const response = await fetch(`${API_SALES_URL}/${saleIdToDelete}`, { method: 'DELETE' });
-                const json = await response.json().catch(() => ({}));
-                if (response.ok) {
-                    showMessage(json.message || 'Venta y detalle anulado correctamente', 'success');
-                    loadSales();
-                } else {
-                    showMessage(json.message || 'Error al eliminar la venta', 'error');
-                }
-            } catch (error) {
-                showMessage('Error de conexión', 'error');
-            } finally {
-                saleIdToDelete = null;
-            }
-        });
-    }
-
-    // ==========================================
-    // LÓGICA: FORMULARIO DE VENTA (form-sale.html)
-    // ==========================================
-    if (saleForm) {
-        initPaymentDropdown();
-        initSaleForm();
-
-        document.getElementById('addProductBtn')?.addEventListener('click', addProductRow);
-
-        // Delegación para abrir/cerrar y seleccionar opciones en combos de productos
-        const detailsBody = document.getElementById('detailsBody');
-        detailsBody?.addEventListener('click', (e) => {
-            const optionEl = e.target.closest('.custom-select-option');
-            if (optionEl) {
-                e.stopPropagation();
-                const dropdown = optionEl.closest('.custom-select');
-                const row = optionEl.closest('.product-row');
-                const menu = dropdown?.querySelector('.custom-select-menu');
-                const trigger = dropdown?.querySelector('.custom-select-trigger');
-                const label = dropdown?.querySelector('.custom-select-label');
-
-                const value = optionEl.dataset.value || '';
-                const price = parseFloat(optionEl.dataset.price) || 0;
-                const text = optionEl.textContent.trim();
-
-                if (label) label.textContent = text;
-                if (row) {
-                    const prodIdInput = row.querySelector('.prod-id');
-                    const priceInput = row.querySelector('.prod-price');
-                    const qtyInput = row.querySelector('.prod-qty');
-                    const subtotalInput = row.querySelector('.prod-subtotal');
-
-                    if (prodIdInput) prodIdInput.value = value;
-                    if (priceInput) priceInput.value = price;
-
-                    const qty = parseInt(qtyInput?.value, 10) || 0;
-                    if (subtotalInput) subtotalInput.value = price * qty;
-                    calculateTotalSale();
-                }
-
-                menu?.querySelectorAll('.custom-select-option').forEach((opt) => {
-                    opt.classList.remove('selected');
-                });
-                optionEl.classList.add('selected');
-
-                menu?.classList.add('hidden');
-                dropdown?.classList.remove('open');
-                trigger?.setAttribute('aria-expanded', 'false');
-                return;
-            }
-
-            const triggerEl = e.target.closest('.custom-select-trigger');
-            if (triggerEl) {
-                e.stopPropagation();
-                const dropdown = triggerEl.closest('.custom-select');
-                const menu = dropdown?.querySelector('.custom-select-menu');
-                if (!dropdown || !menu) return;
-
-                const isOpen = !menu.classList.contains('hidden');
-                closeAllCustomSelects(isOpen ? null : dropdown.id);
-                menu.classList.toggle('hidden', isOpen);
-                dropdown.classList.toggle('open', !isOpen);
-                triggerEl.setAttribute('aria-expanded', String(!isOpen));
-            }
-        });
-
-        saleForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            await saveSale();
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.custom-select')) {
-                closeAllCustomSelects();
-            }
-        });
-    }
-});
-
-// --- UTILIDADES PARA COMBOS PERSONALIZADOS ---
-function closeAllCustomSelects(exceptId = null) {
-    document.querySelectorAll('.custom-select').forEach((dropdown) => {
-        if (exceptId && dropdown.id === exceptId) return;
-        const menu = dropdown.querySelector('.custom-select-menu');
-        const trigger = dropdown.querySelector('.custom-select-trigger');
-        menu?.classList.add('hidden');
-        dropdown.classList.remove('open');
-        trigger?.setAttribute('aria-expanded', 'false');
-    });
 }
 
-function bindCustomDropdown({ dropdownId, triggerId, menuId, labelId, hiddenInputId, onSelect }) {
-    const dropdown = document.getElementById(dropdownId);
-    const trigger = document.getElementById(triggerId);
-    const menu = document.getElementById(menuId);
-    const label = document.getElementById(labelId);
-    const hiddenInput = hiddenInputId ? document.getElementById(hiddenInputId) : null;
+// ---------------------------------------------------------------------
+// Historial de ventas (sales.html)
+// ---------------------------------------------------------------------
+function initSalesListPage() {
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const clearBtn = document.getElementById('clearSearchBtn');
+    const dateFilter = document.getElementById('dateFilter');
 
-    if (!dropdown || !trigger || !menu || !label) return;
+    function applySalesFilters() {
+        const query = searchInput?.value.trim() || '';
+        const dateVal = dateFilter?.value || '';
 
-    trigger.addEventListener('click', (e) => {
+        loadSales(query, dateVal);
+
+        if (query || dateVal) {
+            clearBtn?.classList.remove('hidden');
+        } else {
+            clearBtn?.classList.add('hidden');
+        }
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(applySalesFilters, 200);
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                applySalesFilters();
+            }
+        });
+    }
+
+    if (searchBtn) {
+        searchBtn.addEventListener('click', () => {
+            clearTimeout(searchDebounceTimer);
+            applySalesFilters();
+        });
+    }
+
+    if (dateFilter) {
+        dateFilter.addEventListener('change', applySalesFilters);
+    }
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            clearTimeout(searchDebounceTimer);
+            if (searchInput) searchInput.value = '';
+            if (dateFilter) dateFilter.value = '';
+            clearBtn.classList.add('hidden');
+            loadSales('', '');
+        });
+    }
+
+    initLimitDropdown();
+    initPaginationButtons();
+    initCancelSaleModal();
+
+    const pendingMessage = sessionStorage.getItem('saleFlashMessage');
+    if (pendingMessage) {
+        sessionStorage.removeItem('saleFlashMessage');
+        const messageBox = document.getElementById('messageBox');
+        showSaleAlert(messageBox, pendingMessage, 'success');
+    }
+
+    loadSales('', '');
+}
+
+function initLimitDropdown() {
+    const limitDropdown = document.getElementById('limitDropdown');
+    const limitTrigger = document.getElementById('limitTrigger');
+    const limitMenu = document.getElementById('limitMenu');
+    const limitLabel = document.getElementById('limitLabel');
+
+    if (!limitDropdown || !limitTrigger || !limitMenu || !limitLabel) return;
+
+    limitTrigger.addEventListener('click', (e) => {
         e.stopPropagation();
-        const isOpen = !menu.classList.contains('hidden');
-        closeAllCustomSelects(isOpen ? null : dropdownId);
-        menu.classList.toggle('hidden', isOpen);
-        dropdown.classList.toggle('open', !isOpen);
-        trigger.setAttribute('aria-expanded', String(!isOpen));
+        const isOpen = !limitMenu.classList.contains('hidden');
+        closeAllCustomSelects();
+        if (!isOpen) {
+            limitMenu.classList.remove('hidden');
+            limitDropdown.classList.add('open');
+            limitTrigger.setAttribute('aria-expanded', 'true');
+        }
     });
 
-    menu.querySelectorAll('.custom-select-option').forEach((option) => {
+    limitMenu.querySelectorAll('.custom-select-option').forEach((option) => {
         option.addEventListener('click', (e) => {
             e.stopPropagation();
-            const value = option.dataset.value || '';
-            const text = option.textContent.trim();
+            itemsPerPage = parseInt(option.dataset.value, 10) || 1000;
+            currentPage = 1;
+            limitLabel.textContent = option.textContent.trim();
 
-            if (hiddenInput) hiddenInput.value = value;
-            label.textContent = text;
-
-            menu.querySelectorAll('.custom-select-option').forEach((opt) => {
-                opt.classList.remove('selected');
-            });
+            limitMenu.querySelectorAll('.custom-select-option').forEach((opt) => opt.classList.remove('selected'));
             option.classList.add('selected');
 
-            menu.classList.add('hidden');
-            dropdown.classList.remove('open');
-            trigger.setAttribute('aria-expanded', 'false');
-
-            if (typeof onSelect === 'function') {
-                onSelect(option);
-            }
+            closeAllCustomSelects();
+            renderSalesTable();
         });
     });
+
+    document.addEventListener('click', closeAllCustomSelects);
 }
 
-function initPaymentDropdown() {
-    bindCustomDropdown({
-        dropdownId: 'paymentDropdown',
-        triggerId: 'payment_method_trigger',
-        menuId: 'paymentMenu',
-        labelId: 'paymentLabel',
-        hiddenInputId: 'payment_method'
+function initPaginationButtons() {
+    document.getElementById('prevBtn')?.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage--;
+            renderSalesTable();
+        }
+    });
+
+    document.getElementById('nextBtn')?.addEventListener('click', () => {
+        const totalPages = Math.ceil(allSalesData.length / itemsPerPage);
+        if (currentPage < totalPages) {
+            currentPage++;
+            renderSalesTable();
+        }
     });
 }
 
-// --- FUNCIONES DEL LISTADO Y PAGINACIÓN ---
-async function loadSales(query = '') {
-    const tbody = document.getElementById('salesTableBody');
-    tbody.innerHTML = '<tr><td colspan="7" class="loading">Cargando...</td></tr>';
-    try {
-        const url = query ? `${API_SALES_URL}?q=${encodeURIComponent(query)}` : API_SALES_URL;
-        const res = await fetch(url);
-        const json = await res.json();
+function initCancelSaleModal() {
+    const confirmCancelBtn = document.getElementById('confirmCancelBtn');
+    const closeCancelBtn = document.getElementById('closeCancelBtn');
+    const cancelModal = document.getElementById('cancelModal');
 
-        if (res.ok && json.ok && Array.isArray(json.data) && json.data.length > 0) {
-            allSalesData = json.data;
+    confirmCancelBtn?.addEventListener('click', async () => {
+        if (!saleIdToCancel) return;
+        await executeCancelSale(saleIdToCancel);
+        closeCancelModal();
+    });
+
+    closeCancelBtn?.addEventListener('click', closeCancelModal);
+
+    cancelModal?.addEventListener('click', (e) => {
+        if (e.target === cancelModal) {
+            closeCancelModal();
+        }
+    });
+}
+
+async function loadSales(query = '', date = '') {
+    const tableBody = document.getElementById('salesTableBody');
+    if (!tableBody) return;
+
+    tableBody.innerHTML = '<tr><td colspan="7" class="loading">Cargando...</td></tr>';
+
+    try {
+        const params = new URLSearchParams();
+        if (query) params.set('q', query);
+        if (date) params.set('date', date);
+        const qs = params.toString();
+        const url = qs ? `${API_SALES_URL}?${qs}` : API_SALES_URL;
+
+        const response = await fetch(url);
+        const json = await response.json().catch(() => ({}));
+
+        if (response.ok && json.ok && Array.isArray(json.data)) {
+            let rows = json.data;
+            const cleanQ = query.trim().toLowerCase();
+
+            if (cleanQ) {
+                rows = rows.filter((s) => {
+                    const clientMatch = String(s.client_name ?? '').toLowerCase().includes(cleanQ);
+                    const docMatch = String(s.document_number ?? '').toLowerCase().includes(cleanQ);
+                    const payMatch = String(s.payment_method ?? '').toLowerCase().includes(cleanQ);
+                    return clientMatch || docMatch || payMatch;
+                });
+            }
+
+            allSalesData = rows;
             currentPage = 1;
             renderSalesTable();
         } else {
             allSalesData = [];
-            renderSalesTable();
+            renderSalesTable(json.message || 'No se pudieron cargar las ventas.');
         }
     } catch (error) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error de conexión con el servidor.</td></tr>';
+        console.error('Error al cargar ventas:', error);
+        tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error al conectar con el servidor.</td></tr>';
     }
 }
 
-function renderSalesTable() {
-    const tbody = document.getElementById('salesTableBody');
+function renderSalesTable(errorMessage = null) {
+    const tableBody = document.getElementById('salesTableBody');
     const pageInfo = document.getElementById('pageInfo');
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
 
+    if (!tableBody) return;
+
     if (allSalesData.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center">No hay ventas registradas.</td></tr>';
+        tableBody.innerHTML = `<tr><td colspan="7" class="text-center">${escapeHtml(errorMessage || 'No hay ventas registradas que coincidan con el filtro.')}</td></tr>`;
         if (pageInfo) pageInfo.textContent = '0 resultados';
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
@@ -351,23 +287,23 @@ function renderSalesTable() {
     const endIndex = startIndex + itemsPerPage;
     const salesToShow = allSalesData.slice(startIndex, endIndex);
 
-    tbody.innerHTML = '';
-    salesToShow.forEach((s) => {
-        const dateStr = s.sold_at ? new Date(s.sold_at).toLocaleDateString('es-CO') : '-';
-        const totalFormated = (Number(s.total_amount) || 0).toLocaleString('es-CO');
-        tbody.innerHTML += `
-            <tr>
-                <td>${escapeHtml(dateStr)}</td>
-                <td>${escapeHtml(s.client_name)}</td>
-                <td>${escapeHtml(s.document_number)}</td>
-                <td>${escapeHtml(s.payment_method)}</td>
-                <td>${Number(s.total_products) || 0}</td>
-                <td>$${escapeHtml(totalFormated)}</td>
-                <td class="actions">
-                    <button type="button" onclick="confirmDeleteSale(${Number(s.id)})" class="btn-delete">Anular</button>
-                </td>
-            </tr>
+    tableBody.innerHTML = '';
+
+    salesToShow.forEach((sale) => {
+        const saleId = Number(sale.id) || 0;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="nowrap-cell">${escapeHtml(formatDate(sale.sold_at))}</td>
+            <td>${escapeHtml(sale.client_name)}</td>
+            <td class="nowrap-cell">${escapeHtml(sale.document_number)}</td>
+            <td class="nowrap-cell">${escapeHtml(sale.payment_method)}</td>
+            <td class="center-col">${Number(sale.total_products) || 0}</td>
+            <td class="num-col"><strong>${escapeHtml(formatMoney(sale.total_amount))}</strong></td>
+            <td class="actions-cell">
+                <button type="button" class="btn-delete" onclick="openCancelSaleModal(${saleId})">Anular</button>
+            </td>
         `;
+        tableBody.appendChild(tr);
     });
 
     if (pageInfo) {
@@ -377,213 +313,384 @@ function renderSalesTable() {
     if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 }
 
-function confirmDeleteSale(id) {
-    saleIdToDelete = id;
-    document.getElementById('deleteModal')?.classList.remove('hidden');
+window.openCancelSaleModal = function (id) {
+    saleIdToCancel = id;
+    const cancelModal = document.getElementById('cancelModal');
+    if (cancelModal) cancelModal.classList.remove('hidden');
+};
+
+function closeCancelModal() {
+    saleIdToCancel = null;
+    const cancelModal = document.getElementById('cancelModal');
+    if (cancelModal) cancelModal.classList.add('hidden');
 }
 
-// --- FUNCIONES DEL FORMULARIO DE NUEVA VENTA ---
-async function initSaleForm() {
-    const clientMenu = document.getElementById('clientMenu');
-    const clientLabel = document.getElementById('clientLabel');
-
+async function executeCancelSale(id) {
+    const messageBox = document.getElementById('messageBox');
     try {
-        const resClient = await fetch(API_CLIENTS_URL);
-        const jsonClient = await resClient.json();
-        if (clientMenu && clientLabel) {
-            clientMenu.innerHTML = '';
-            clientLabel.textContent = 'Seleccione un cliente...';
-            if (jsonClient.ok && Array.isArray(jsonClient.data)) {
-                jsonClient.data.forEach((c) => {
-                    const name = c.full_name || `${c.first_name} ${c.last_name}`;
-                    const li = document.createElement('li');
-                    li.className = 'custom-select-option';
-                    li.dataset.value = c.id;
-                    li.textContent = `${c.document_number} - ${name}`;
-                    clientMenu.appendChild(li);
-                });
-            }
-            bindCustomDropdown({
-                dropdownId: 'clientDropdown',
-                triggerId: 'client_id_trigger',
-                menuId: 'clientMenu',
-                labelId: 'clientLabel',
-                hiddenInputId: 'client_id'
-            });
-        }
-    } catch (e) {
-        if (clientLabel) clientLabel.textContent = 'Error al cargar clientes';
-        console.error('Error al cargar clientes');
-    }
+        const response = await fetch(`${API_SALES_URL}/${id}`, { method: 'DELETE' });
+        const json = await response.json().catch(() => ({}));
 
-    try {
-        const resProd = await fetch(API_PRODUCTS_URL);
-        const jsonProd = await resProd.json();
-        if (resProd.ok && jsonProd.ok && Array.isArray(jsonProd.data)) {
-            productsCache = jsonProd.data;
+        if (response.ok && json.ok) {
+            showSaleAlert(messageBox, json.message || 'Venta anulada correctamente.', 'success');
+            const query = document.getElementById('searchInput')?.value.trim() || '';
+            const dateVal = document.getElementById('dateFilter')?.value || '';
+            loadSales(query, dateVal);
         } else {
-            productsCache = [];
-            showError('No se pudieron cargar los productos desde la base de datos.');
+            showSaleAlert(messageBox, json.message || 'No se pudo anular la venta.', 'error');
         }
-    } catch (e) {
-        console.error('Error al cargar productos:', e);
-        productsCache = [];
-        showError('Error de conexión al consultar los productos.');
+    } catch (error) {
+        console.error('Error al anular venta:', error);
+        showSaleAlert(messageBox, 'Error de conexión al intentar anular la venta.', 'error');
     }
-
-    addProductRow();
 }
 
-function addProductRow() {
+// ---------------------------------------------------------------------
+// Formulario de nueva venta (form-sale.html)
+// ---------------------------------------------------------------------
+function closeAllCustomSelects(exceptDropdown = null) {
+    document.querySelectorAll('.custom-select').forEach((dropdown) => {
+        if (dropdown === exceptDropdown) return;
+        dropdown.classList.remove('open');
+        dropdown.querySelector('.custom-select-menu')?.classList.add('hidden');
+        dropdown.querySelector('.custom-select-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+}
+
+async function initSaleFormPage() {
+    initPaymentDropdown();
+    await Promise.all([loadClientsDropdown(), loadProductsCatalog()]);
+
+    const addProductBtn = document.getElementById('addProductBtn');
+    const saleForm = document.getElementById('saleForm');
+
+    addProductBtn?.addEventListener('click', () => addSaleItemRow());
+
+    addSaleItemRow();
+
+    saleForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await handleCreateSaleSubmit();
+    });
+
+    document.addEventListener('click', () => closeAllCustomSelects());
+}
+
+function initPaymentDropdown() {
+    const dropdown = document.getElementById('paymentDropdown');
+    const trigger = document.getElementById('payment_method_trigger');
+    const menu = document.getElementById('paymentMenu');
+    const label = document.getElementById('paymentLabel');
+    const hiddenInput = document.getElementById('payment_method');
+
+    if (!dropdown || !trigger || !menu || !label || !hiddenInput) return;
+
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = menu.classList.contains('hidden');
+        closeAllCustomSelects(dropdown);
+        if (willOpen) {
+            menu.classList.remove('hidden');
+            dropdown.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+        }
+    });
+
+    menu.querySelectorAll('.custom-select-option').forEach((option) => {
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const value = option.dataset.value || '';
+            hiddenInput.value = value;
+            label.textContent = option.textContent.trim();
+
+            menu.querySelectorAll('.custom-select-option').forEach((opt) => opt.classList.remove('selected'));
+            option.classList.add('selected');
+
+            closeAllCustomSelects();
+        });
+    });
+}
+
+async function loadClientsDropdown() {
+    const dropdown = document.getElementById('clientDropdown');
+    const trigger = document.getElementById('client_id_trigger');
+    const menu = document.getElementById('clientMenu');
+    const label = document.getElementById('clientLabel');
+    const hiddenInput = document.getElementById('client_id');
+    const errorAlert = document.getElementById('errorAlert');
+
+    if (!dropdown || !trigger || !menu || !label || !hiddenInput) return;
+
+    try {
+        const res = await fetch(API_CLIENTS_URL);
+        const json = await res.json().catch(() => ({}));
+
+        if (!res.ok || !json.ok || !Array.isArray(json.data)) {
+            label.textContent = 'Error al cargar clientes';
+            showSaleAlert(errorAlert, json.message || 'No se pudieron cargar los clientes.', 'error');
+            return;
+        }
+
+        menu.innerHTML = '';
+
+        if (json.data.length === 0) {
+            label.textContent = 'Sin clientes registrados';
+            return;
+        }
+
+        label.textContent = 'Seleccione un cliente...';
+
+        json.data.forEach((c) => {
+            const fullName = `${c.first_name || ''} ${c.last_name || ''}`.trim();
+            const li = document.createElement('li');
+            li.className = 'custom-select-option';
+            li.setAttribute('role', 'option');
+            li.dataset.value = String(c.id);
+            li.textContent = `${fullName} (${c.document_number})`;
+
+            li.addEventListener('click', (e) => {
+                e.stopPropagation();
+                hiddenInput.value = String(c.id);
+                label.textContent = li.textContent;
+
+                menu.querySelectorAll('.custom-select-option').forEach((opt) => opt.classList.remove('selected'));
+                li.classList.add('selected');
+
+                closeAllCustomSelects();
+            });
+
+            menu.appendChild(li);
+        });
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = menu.classList.contains('hidden');
+            closeAllCustomSelects(dropdown);
+            if (willOpen) {
+                menu.classList.remove('hidden');
+                dropdown.classList.add('open');
+                trigger.setAttribute('aria-expanded', 'true');
+            }
+        });
+    } catch (error) {
+        console.error('Error cargando clientes para venta:', error);
+        label.textContent = 'Error de conexión';
+        showSaleAlert(errorAlert, 'Error de conexión al cargar los clientes.', 'error');
+    }
+}
+
+async function loadProductsCatalog() {
+    const errorAlert = document.getElementById('errorAlert');
+    try {
+        const res = await fetch(API_PRODUCTS_URL);
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json.ok && Array.isArray(json.data)) {
+            availableProducts = json.data;
+        } else {
+            showSaleAlert(errorAlert, json.message || 'No se pudo cargar el catálogo de productos.', 'error');
+        }
+    } catch (error) {
+        console.error('Error cargando productos para venta:', error);
+        showSaleAlert(errorAlert, 'Error de conexión al cargar los productos.', 'error');
+    }
+}
+
+function addSaleItemRow() {
     const tbody = document.getElementById('detailsBody');
     if (!tbody) return;
 
-    productRowCounter += 1;
-    const rowDropdownId = `prodDropdown_${productRowCounter}`;
-    const rowTriggerId = `prodTrigger_${productRowCounter}`;
-    const rowMenuId = `prodMenu_${productRowCounter}`;
-    const rowLabelId = `prodLabel_${productRowCounter}`;
-
     const tr = document.createElement('tr');
-    tr.className = 'product-row';
+    tr.className = 'sale-item-row';
 
-    let optionsHtml = '';
-    if (productsCache.length > 0) {
-        productsCache.forEach((p) => {
-            optionsHtml += `<li class="custom-select-option" data-value="${escapeHtml(p.id)}" data-price="${Number(p.sale_price) || 0}">${escapeHtml(p.name)}</li>`;
-        });
-    } else {
-        optionsHtml = `<li class="custom-select-option" data-value="" data-price="0">Sin productos disponibles</li>`;
-    }
+    const productOptionsHtml = availableProducts
+        .map((p) => {
+            const price = Number(p.sale_price) || 0;
+            return `<li class="custom-select-option" role="option" data-value="${Number(p.id)}" data-price="${price}">${escapeHtml(p.name)} (${escapeHtml(formatMoney(price))})</li>`;
+        })
+        .join('');
 
     tr.innerHTML = `
         <td>
-            <input type="hidden" class="prod-id" value="">
-            <div class="custom-select form-custom-select" id="${rowDropdownId}">
-                <button type="button" class="custom-select-trigger" id="${rowTriggerId}" aria-expanded="false">
-                    <span class="custom-select-label" id="${rowLabelId}">Seleccione...</span>
+            <input type="hidden" class="item-product-id" value="">
+            <div class="custom-select form-custom-select item-product-dropdown">
+                <button type="button" class="custom-select-trigger item-product-trigger" aria-expanded="false">
+                    <span class="custom-select-label item-product-label">Seleccione producto...</span>
                     <span class="arrow">▼</span>
                 </button>
-                <ul class="custom-select-menu hidden" id="${rowMenuId}" role="listbox">${optionsHtml}</ul>
+                <ul class="custom-select-menu hidden item-product-menu" role="listbox">
+                    ${productOptionsHtml}
+                </ul>
             </div>
         </td>
-        <td><input type="number" class="prod-price" readonly value="0"></td>
-        <td><input type="number" class="prod-qty" min="1" value="1" required></td>
-        <td><input type="number" class="prod-subtotal" readonly value="0"></td>
-        <td><button type="button" class="btn-delete btn-remove-row">X</button></td>
+        <td>
+            <input type="number" class="item-price readonly-price" value="0" readonly tabindex="-1">
+        </td>
+        <td>
+            <input type="number" class="item-quantity" min="1" step="1" value="1">
+        </td>
+        <td class="item-subtotal"><strong>$0.00</strong></td>
+        <td>
+            <button type="button" class="btn-delete remove-item-btn">Quitar</button>
+        </td>
     `;
 
-    const priceInput = tr.querySelector('.prod-price');
-    const qtyInput = tr.querySelector('.prod-qty');
-    const subtotalInput = tr.querySelector('.prod-subtotal');
+    const productInput = tr.querySelector('.item-product-id');
+    const productDropdown = tr.querySelector('.item-product-dropdown');
+    const productTrigger = tr.querySelector('.item-product-trigger');
+    const productLabel = tr.querySelector('.item-product-label');
+    const productMenu = tr.querySelector('.item-product-menu');
+    const priceInput = tr.querySelector('.item-price');
+    const qtyInput = tr.querySelector('.item-quantity');
+    const removeBtn = tr.querySelector('.remove-item-btn');
 
-    qtyInput.addEventListener('input', updateSubtotal);
+    productTrigger?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = productMenu?.classList.contains('hidden');
+        closeAllCustomSelects(productDropdown);
+        if (willOpen && productMenu && productDropdown) {
+            productMenu.classList.remove('hidden');
+            productDropdown.classList.add('open');
+            productTrigger.setAttribute('aria-expanded', 'true');
+        }
+    });
 
-    function updateSubtotal() {
-        const p = parseFloat(priceInput.value) || 0;
-        const q = parseInt(qtyInput.value, 10) || 0;
-        subtotalInput.value = p * q;
-        calculateTotalSale();
-    }
+    productMenu?.querySelectorAll('.custom-select-option').forEach((option) => {
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const prodId = option.dataset.value || '';
+            const defaultPrice = Number(option.dataset.price);
 
-    tr.querySelector('.btn-remove-row').addEventListener('click', () => {
+            if (productInput) productInput.value = prodId;
+            if (productLabel) productLabel.textContent = option.textContent.trim();
+            if (priceInput && Number.isFinite(defaultPrice) && defaultPrice >= 0) {
+                priceInput.value = String(defaultPrice);
+            }
+
+            productMenu.querySelectorAll('.custom-select-option').forEach((opt) => opt.classList.remove('selected'));
+            option.classList.add('selected');
+
+            closeAllCustomSelects();
+            recalculateSaleTotals();
+        });
+    });
+
+    qtyInput?.addEventListener('input', recalculateSaleTotals);
+
+    removeBtn?.addEventListener('click', () => {
         tr.remove();
-        calculateTotalSale();
+        recalculateSaleTotals();
     });
 
     tbody.appendChild(tr);
+    recalculateSaleTotals();
 }
 
-function calculateTotalSale() {
-    let total = 0;
-    document.querySelectorAll('.prod-subtotal').forEach((input) => {
-        total += parseFloat(input.value) || 0;
+function recalculateSaleTotals() {
+    let grandTotal = 0;
+
+    document.querySelectorAll('#detailsBody .sale-item-row').forEach((row) => {
+        const qty = Math.max(0, Number(row.querySelector('.item-quantity')?.value) || 0);
+        const price = Math.max(0, Number(row.querySelector('.item-price')?.value) || 0);
+        const subtotal = qty * price;
+        grandTotal += subtotal;
+
+        const subtotalCell = row.querySelector('.item-subtotal');
+        if (subtotalCell) {
+            subtotalCell.innerHTML = `<strong>$${escapeHtml(formatNumberPlain(subtotal))}</strong>`;
+        }
     });
-    const saleTotalEl = document.getElementById('saleTotal');
-    if (saleTotalEl) saleTotalEl.textContent = total.toLocaleString('es-CO');
+
+    const totalEl = document.getElementById('saleTotal');
+    if (totalEl) {
+        totalEl.textContent = formatNumberPlain(grandTotal);
+    }
 }
 
-async function saveSale() {
+async function handleCreateSaleSubmit() {
     const errorAlert = document.getElementById('errorAlert');
     errorAlert?.classList.add('hidden');
 
-    const clientId = parseInt(document.getElementById('client_id').value, 10);
-    const paymentMethod = document.getElementById('payment_method').value.trim();
-    const rows = document.querySelectorAll('.product-row');
+    const clientId = Number(document.getElementById('client_id')?.value);
+    const paymentMethod = document.getElementById('payment_method')?.value.trim() || '';
 
-    if (!Number.isInteger(clientId) || clientId <= 0 || !paymentMethod) {
-        return showError('Seleccione cliente y método de pago.');
+    if (!clientId) {
+        showSaleAlert(errorAlert, 'Debes seleccionar un cliente para registrar la venta.', 'error');
+        return;
     }
+
+    if (!paymentMethod) {
+        showSaleAlert(errorAlert, 'Debes seleccionar un método de pago.', 'error');
+        return;
+    }
+
+    const rows = Array.from(document.querySelectorAll('#detailsBody .sale-item-row'));
     if (rows.length === 0) {
-        return showError('Debe agregar al menos un producto a la venta.');
+        showSaleAlert(errorAlert, 'Debes agregar al menos un producto al detalle de la venta.', 'error');
+        return;
     }
 
     const items = [];
-    let hasError = false;
+    for (const row of rows) {
+        const productId = Number(row.querySelector('.item-product-id')?.value);
+        const quantity = Number(row.querySelector('.item-quantity')?.value);
+        const unitPrice = Number(row.querySelector('.item-price')?.value);
 
-    rows.forEach((row) => {
-        const prodId = parseInt(row.querySelector('.prod-id').value, 10);
-        const price = parseFloat(row.querySelector('.prod-price').value);
-        const qty = parseInt(row.querySelector('.prod-qty').value, 10);
+        if (!productId) {
+            showSaleAlert(errorAlert, 'Debes seleccionar un producto en cada fila del detalle.', 'error');
+            return;
+        }
 
-        if (!Number.isInteger(prodId) || prodId <= 0 || !Number.isInteger(qty) || qty <= 0 || !Number.isFinite(price) || price < 0) {
-            hasError = true;
+        if (!Number.isInteger(quantity) || quantity <= 0) {
+            showSaleAlert(errorAlert, 'La cantidad de cada producto debe ser mayor a 0.', 'error');
             return;
         }
 
         items.push({
-            product_id: prodId,
-            unit_price: price,
-            quantity: qty
+            product_id: productId,
+            quantity,
+            unit_price: Number.isFinite(unitPrice) && unitPrice >= 0 ? unitPrice : 0,
         });
-    });
-
-    if (hasError || items.length === 0) {
-        return showError('Complete todos los productos y cantidades válidas (mayores a 0).');
     }
-
-    const payload = {
-        client_id: clientId,
-        payment_method: paymentMethod,
-        items
-    };
-
-    const saveBtn = document.getElementById('saveBtn');
-    if (saveBtn) saveBtn.disabled = true;
 
     try {
         const response = await fetch(API_SALES_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify({
+                client_id: clientId,
+                payment_method: paymentMethod,
+                items,
+            }),
         });
-
         const json = await response.json().catch(() => ({}));
-        if (response.ok) {
-            window.location.href = 'sales.html';
+
+        if (response.ok && json.ok) {
+            sessionStorage.setItem('saleFlashMessage', 'Venta registrada correctamente.');
+            window.location.href = '/sales.html';
         } else {
-            showError(json.message || 'Error al guardar la venta');
-            if (saveBtn) saveBtn.disabled = false;
+            showSaleAlert(errorAlert, json.message || 'No se pudo registrar la venta.', 'error');
         }
-    } catch (e) {
-        showError('Error de conexión con el servidor.');
-        if (saveBtn) saveBtn.disabled = false;
+    } catch (error) {
+        console.error('Error al registrar venta:', error);
+        showSaleAlert(errorAlert, 'Error de conexión al registrar la venta.', 'error');
     }
 }
 
-function showError(msg) {
-    const alertBox = document.getElementById('errorAlert');
-    if (alertBox) {
-        alertBox.textContent = msg;
-        alertBox.classList.remove('hidden');
-    }
-}
-
-function showMessage(text, type) {
-    const box = document.getElementById('messageBox');
+function showSaleAlert(box, message, type = 'error', durationMs = 2000) {
     if (!box) return;
-    box.textContent = text;
-    box.className = `alert alert-${type}`;
+    if (saleAlertTimeoutId) {
+        clearTimeout(saleAlertTimeoutId);
+        saleAlertTimeoutId = null;
+    }
+
+    box.textContent = message;
+    box.className = `alert ${type === 'success' ? 'alert-success' : 'alert-danger'}`;
     box.classList.remove('hidden');
-    setTimeout(() => box.classList.add('hidden'), 5000);
+
+    if (type === 'success' && durationMs > 0) {
+        saleAlertTimeoutId = setTimeout(() => {
+            box.classList.add('hidden');
+            saleAlertTimeoutId = null;
+        }, durationMs);
+    }
 }

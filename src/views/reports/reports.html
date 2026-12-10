@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VetCare - Reportes</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="main-header">
+            <div class="header-top">
+                <h1>Reportes</h1>
+                <button type="button" id="menuToggle" class="menu-toggle" aria-label="Abrir menú de navegación">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <nav class="main-nav" id="mainNav">
+                <a href="/index.html">Clientes</a>
+                <a href="/sales.html">Ventas (Tienda)</a>
+                <a href="/reports.html" class="active">Reportes</a>
+            </nav>
+        </header>
+
+        <main>
+            <div id="messageBox" class="alert hidden" role="alert"></div>
+
+            <!-- Menú interno agrupado por módulo -->
+            <section class="reports-nav-groups" aria-label="Seleccionar reporte">
+                <div class="report-group">
+                    <div class="report-group-title">Reportes de Clientes</div>
+                    <div class="report-tabs" role="tablist">
+                        <button type="button" class="report-tab-btn active" data-report="client-purchases">Compras</button>
+                        <button type="button" class="report-tab-btn" data-report="clients-no-appointments">Sin citas</button>
+                        <button type="button" class="report-tab-btn" data-report="pets-by-city">Por ciudad</button>
+                        <button type="button" class="report-tab-btn" data-report="top-spenders">Mayor gasto</button>
+                    </div>
+                </div>
+
+                <div class="report-group">
+                    <div class="report-group-title">Reportes de Ventas</div>
+                    <div class="report-tabs" role="tablist">
+                        <button type="button" class="report-tab-btn" data-report="sales-traceability">Detalle</button>
+                        <button type="button" class="report-tab-btn" data-report="unsold-products">Sin vender</button>
+                        <button type="button" class="report-tab-btn" data-report="product-performance">Por producto</button>
+                        <button type="button" class="report-tab-btn" data-report="high-value-sales">Alto valor</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Barra de búsqueda, filtros dinámicos, cantidad, graficar e imprimir -->
+            <div class="toolbar">
+                <div class="search-box">
+                    <div class="report-filter-item">
+                        <label for="searchInput" class="report-filter-label">Buscar</label>
+                        <input type="text" id="searchInput" placeholder="Buscar...">
+                    </div>
+
+                    <div id="extraFilters" class="report-filters-extra hidden">
+                        <div id="dateFromGroup" class="report-filter-item hidden">
+                            <label for="reportDateFrom" class="report-filter-label">Desde</label>
+                            <input type="date" id="reportDateFrom" title="Fecha inicial del rango" aria-label="Fecha inicial del rango">
+                        </div>
+
+                        <div id="dateToGroup" class="report-filter-item hidden">
+                            <label for="reportDateTo" class="report-filter-label">Hasta</label>
+                            <input type="date" id="reportDateTo" title="Fecha final del rango" aria-label="Fecha final del rango">
+                        </div>
+
+                        <div id="categoryGroup" class="report-filter-item hidden">
+                            <label for="reportCategoryFilter" class="report-filter-label">Categoría</label>
+                            <select id="reportCategoryFilter" title="Filtrar por categoría de producto" aria-label="Filtrar por categoría">
+                                <option value="">Todas las categorías</option>
+                            </select>
+                        </div>
+
+                        <div id="minAmountGroup" class="report-filter-item hidden">
+                            <label for="reportMinAmountFilter" class="report-filter-label">Monto mín. ($)</label>
+                            <input type="number" id="reportMinAmountFilter" min="0" step="1000" placeholder="Ej. 200000" title="Filtra registros cuyo monto total sea igual o mayor a este valor en pesos" aria-label="Monto mínimo en pesos">
+                        </div>
+
+                        <div id="minStockGroup" class="report-filter-item hidden">
+                            <label for="reportMinStockFilter" class="report-filter-label">Stock mín.</label>
+                            <input type="number" id="reportMinStockFilter" min="0" step="1" placeholder="Ej. 5" title="Filtra productos con stock actual igual o mayor a este número" aria-label="Stock mínimo actual">
+                        </div>
+                    </div>
+
+                    <div class="report-filter-item">
+                        <span class="report-filter-label" aria-hidden="true">&nbsp;</span>
+                        <div class="report-toolbar-actions">
+                            <button type="button" id="searchBtn" class="btn btn-secondary">Buscar</button>
+                            <button type="button" id="clearSearchBtn" class="btn btn-text hidden">Limpiar</button>
+
+                            <div class="custom-select" id="limitDropdown">
+                                <button type="button" class="custom-select-trigger" id="limitTrigger" aria-expanded="false">
+                                    <span id="limitLabel">Todos</span>
+                                    <span class="arrow">▼</span>
+                                </button>
+                                <ul class="custom-select-menu hidden" id="limitMenu" role="listbox">
+                                    <li class="custom-select-option" data-value="5">Mostrar 5</li>
+                                    <li class="custom-select-option" data-value="10">Mostrar 10</li>
+                                    <li class="custom-select-option" data-value="20">Mostrar 20</li>
+                                    <li class="custom-select-option selected" data-value="1000">Todos</li>
+                                </ul>
+                            </div>
+
+                            <button type="button" id="chartToggleBtn" class="btn btn-primary">Graficar</button>
+                            <button type="button" id="printPdfBtn" class="btn btn-secondary" title="Abrir vista de impresión para guardar como PDF">Imprimir / PDF</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <section class="report-panel">
+                <h2 id="reportTitle" class="report-heading"></h2>
+                <p id="reportSubtitle" class="report-subtitle"></p>
+
+                <!-- Resumen rápido encima de la tabla -->
+                <div id="reportSummaryBar" class="report-summary-bar">
+                    <span id="reportCountText"><strong>0</strong> registros</span>
+                    <div id="reportMetricsText" class="report-summary-metrics"></div>
+                </div>
+
+                <!-- Gráfica dinámica (Leyenda a la izquierda, Gráfica a la derecha) -->
+                <div id="reportChartPanel" class="report-chart-panel hidden">
+                    <div class="report-chart-header">
+                        <div>
+                            <h3 id="reportChartTitle" class="report-chart-title"></h3>
+                            <span id="reportChartTypeBadge" class="report-chart-badge"></span>
+                        </div>
+                        <button type="button" id="closeChartBtn" class="btn btn-secondary">Ocultar gráfica</button>
+                    </div>
+                    <div class="report-chart-body">
+                        <div id="reportChartLegend" class="report-chart-legend"></div>
+                        <div class="report-chart-canvas-wrap">
+                            <canvas id="reportCanvas" width="620" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <table class="data-table">
+                    <thead id="reportTableHead"></thead>
+                    <tbody id="reportTableBody">
+                        <tr><td class="loading">Cargando reporte...</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="pagination">
+                    <button type="button" id="prevBtn" class="btn btn-secondary" disabled>← <span class="hide-mobile">Anterior</span></button>
+                    <span id="pageInfo">Pág 1 de 1</span>
+                    <button type="button" id="nextBtn" class="btn btn-secondary" disabled><span class="hide-mobile">Siguiente</span> →</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/js/datepicker.js"></script>
+    <script src="/js/reports.js"></script>
+</body>
+</html>

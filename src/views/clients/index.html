@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VetCare - Clientes</title>
+    <title>VetCare - Gestión de Clientes</title>
     <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
@@ -20,17 +20,20 @@
             <nav class="main-nav" id="mainNav">
                 <a href="/index.html" class="active">Clientes</a>
                 <a href="/sales.html">Ventas (Tienda)</a>
+                <a href="/reports.html">Reportes</a>
             </nav>
         </header>
 
         <main>
+            <div id="messageBox" class="alert hidden"></div>
+
             <div class="toolbar">
                 <div class="search-box">
                     <input type="text" id="searchInput" placeholder="Buscar por documento">
+                    <input type="date" id="dateFilter" title="Filtrar por fecha de registro" aria-label="Filtrar por fecha de registro">
                     <button type="button" id="searchBtn" class="btn btn-secondary">Buscar</button>
                     <button type="button" id="clearSearchBtn" class="btn btn-text hidden">Limpiar</button>
 
-                    <!-- Selector de cantidad de registros -->
                     <div class="custom-select" id="limitDropdown">
                         <button type="button" class="custom-select-trigger" id="limitTrigger" aria-expanded="false">
                             <span id="limitLabel">Todos</span>
@@ -44,14 +47,14 @@
                         </ul>
                     </div>
                 </div>
+
                 <a href="/form.html" class="btn btn-primary">+ Nuevo Cliente</a>
             </div>
-
-            <div id="messageBox" class="alert hidden"></div>
 
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th>Fecha Registro</th>
                         <th>Documento</th>
                         <th>Nombre Completo</th>
                         <th>Teléfono</th>
@@ -62,11 +65,10 @@
                     </tr>
                 </thead>
                 <tbody id="clientsTableBody">
-                    <tr><td colspan="7" class="loading">Cargando clientes...</td></tr>
+                    <tr><td colspan="8" class="loading">Cargando...</td></tr>
                 </tbody>
             </table>
 
-            <!-- Controles de Paginación -->
             <div class="pagination">
                 <button type="button" id="prevBtn" class="btn btn-secondary" disabled>← <span class="hide-mobile">Anterior</span></button>
                 <span id="pageInfo">Pág 1 de 1</span>
@@ -75,11 +77,11 @@
         </main>
     </div>
 
-    <!-- Modal de confirmación personalizado -->
+    <!-- Modal de confirmación para eliminar cliente -->
     <div id="deleteModal" class="modal hidden">
         <div class="modal-content">
             <h2 class="modal-title">Confirmar Eliminación</h2>
-            <p>¿Estás seguro de que deseas eliminar este cliente? Esta acción no se puede deshacer.</p>
+            <p>¿Estás seguro de que deseas eliminar al cliente <strong id="deleteClientName"></strong>?</p>
             <div class="modal-actions">
                 <button type="button" id="cancelDeleteBtn" class="btn btn-secondary">Cancelar</button>
                 <button type="button" id="confirmDeleteBtn" class="btn btn-primary" style="background-color: var(--danger-color);">Sí, eliminar</button>
@@ -87,6 +89,7 @@
         </div>
     </div>
 
+    <script src="/js/datepicker.js"></script>
     <script src="/js/clients.js"></script>
 </body>
-</html>
+</html>s

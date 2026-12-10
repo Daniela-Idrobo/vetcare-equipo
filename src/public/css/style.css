@@ -116,11 +116,13 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     margin-bottom: 20px;
 }
 
 .search-box {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
 }
@@ -128,6 +130,7 @@ body {
 input[type="text"],
 input[type="email"],
 input[type="number"],
+input[type="date"],
 select {
     padding: 8px 12px;
     border: 1px solid var(--border-color);
@@ -140,10 +143,261 @@ select {
 input[type="text"]:focus,
 input[type="email"]:focus,
 input[type="number"]:focus,
+input[type="date"]:focus,
 select:focus {
     outline: none;
     border-color: var(--secondary-color);
     box-shadow: 0 0 0 3px rgba(10, 147, 150, 0.2);
+}
+
+.search-box input[type="text"],
+.search-box input[type="date"] {
+    width: auto;
+}
+
+/* === Estilo del Selector de Fecha (Calendario) === */
+input[type="date"] {
+    background-color: white;
+    color: var(--primary-color);
+    font-weight: 600;
+    font-size: 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+input[type="date"]:hover {
+    border-color: var(--secondary-color);
+    background-color: #f8fafc;
+}
+
+input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+    padding: 0 2px;
+}
+
+input[type="date"]::-webkit-datetime-edit-text {
+    color: #5c6b73;
+    padding: 0 2px;
+}
+
+input[type="date"]::-webkit-datetime-edit-month-field,
+input[type="date"]::-webkit-datetime-edit-day-field,
+input[type="date"]::-webkit-datetime-edit-year-field {
+    color: var(--text-color);
+    font-weight: 600;
+    border-radius: 3px;
+    padding: 1px 2px;
+}
+
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus {
+    background-color: rgba(0, 95, 115, 0.15);
+    color: var(--primary-color);
+    outline: none;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    background-color: rgba(0, 95, 115, 0.08);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    background-color: rgba(0, 95, 115, 0.18);
+    transform: scale(1.05);
+}
+
+input[type="date"]::-webkit-clear-button,
+input[type="date"]::-webkit-inner-spin-button {
+    display: none;
+}
+
+/* === Calendario Emergente Personalizado (VetCare) === */
+.vetcare-date-wrapper {
+    position: relative;
+    display: inline-block;
+    width: auto;
+}
+
+.vetcare-date-wrapper.full-width {
+    display: block;
+    width: 100%;
+}
+
+.vetcare-date-input {
+    padding-right: 36px !important;
+    cursor: pointer;
+    background-color: white;
+    color: var(--primary-color);
+    font-weight: 600;
+    border-radius: 6px;
+}
+
+.vetcare-date-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(0, 95, 115, 0.08);
+    color: var(--primary-color);
+    border: none;
+    border-radius: 4px;
+    width: 26px;
+    height: 26px;
+    padding: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.vetcare-date-btn:hover {
+    background: rgba(0, 95, 115, 0.18);
+    transform: translateY(-50%) scale(1.05);
+}
+
+.vetcare-date-icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    mix-blend-mode: multiply;
+}
+
+.vetcare-calendar-popup {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: 280px;
+    background: white;
+    border: 1px solid var(--primary-color);
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0, 95, 115, 0.2);
+    z-index: 1200;
+    padding: 12px;
+    user-select: none;
+}
+
+.vetcare-cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.vetcare-cal-title {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--primary-color);
+    text-transform: capitalize;
+}
+
+.vetcare-cal-nav-btn {
+    background: #f1f5f9;
+    color: var(--primary-color);
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    width: 28px;
+    height: 28px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.vetcare-cal-nav-btn:hover {
+    background: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.vetcare-cal-weekdays,
+.vetcare-cal-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+    text-align: center;
+}
+
+.vetcare-cal-weekdays span {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    padding: 4px 0;
+}
+
+.vetcare-cal-day {
+    border: none;
+    background: transparent;
+    color: var(--text-color);
+    height: 32px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.vetcare-cal-day:hover:not(:disabled) {
+    background: rgba(0, 95, 115, 0.14);
+    color: var(--primary-color);
+    font-weight: 700;
+}
+
+.vetcare-cal-day.muted {
+    color: #cbd5e1;
+}
+
+.vetcare-cal-day.today {
+    border: 1px solid var(--primary-color);
+    font-weight: 700;
+}
+
+.vetcare-cal-day.selected {
+    background: var(--primary-color);
+    color: white;
+    font-weight: 700;
+}
+
+.vetcare-cal-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.vetcare-cal-action {
+    background: none;
+    border: none;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+}
+
+.vetcare-cal-action.clear {
+    color: var(--danger-color);
+}
+
+.vetcare-cal-action.clear:hover {
+    background: rgba(174, 32, 18, 0.08);
+}
+
+.vetcare-cal-action.today-btn {
+    color: var(--primary-color);
+}
+
+.vetcare-cal-action.today-btn:hover {
+    background: rgba(0, 95, 115, 0.1);
 }
 
 select {
@@ -301,6 +555,234 @@ select {
     pointer-events: none !important;
 }
 
+/* === Reportes (Grupos de Pestañas y Filtros) === */
+.reports-nav-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: white;
+    padding: 16px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 95, 115, 0.06);
+    border: 1px solid var(--border-color);
+    margin-bottom: 18px;
+}
+
+.report-group {
+    flex: 1 1 320px;
+}
+
+.report-group-title {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #5c6b73;
+    font-weight: 700;
+    margin-bottom: 10px;
+}
+
+.report-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.report-tab-btn {
+    padding: 8px 13px;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: var(--primary-color);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: all 0.2s ease;
+}
+
+.report-tab-btn:hover {
+    background-color: #e2e8f0;
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0, 95, 115, 0.12);
+}
+
+.report-tab-btn.active {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+    box-shadow: 0 3px 8px rgba(0, 95, 115, 0.28);
+}
+
+.report-filter-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.report-filter-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #495057;
+}
+
+.report-filters-extra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+}
+
+.report-filters-extra input[type="date"],
+.report-filters-extra input[type="number"],
+.report-filters-extra select {
+    width: auto;
+    min-width: 145px;
+}
+
+.report-toolbar-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.date-invalid {
+    border-color: var(--danger-color) !important;
+    background-color: #fff5f5 !important;
+    box-shadow: 0 0 0 3px rgba(174, 32, 18, 0.16) !important;
+}
+
+.report-panel {
+    background: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 95, 115, 0.06);
+    border: 1px solid var(--border-color);
+    margin-top: 10px;
+}
+
+.report-heading {
+    margin-bottom: 6px;
+    font-size: 17px;
+    color: var(--primary-color);
+}
+
+.report-subtitle {
+    font-size: 13px;
+    color: #5c6b73;
+    margin-bottom: 14px;
+}
+
+.report-summary-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid var(--primary-color);
+    border-radius: 6px;
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13.5px;
+}
+
+.report-summary-metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-weight: 600;
+    color: var(--primary-color);
+}
+
+/* === Panel de Gráfica en Reportes (Leyenda a la izquierda, Gráfica a la derecha) === */
+.report-chart-panel {
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 8px rgba(0, 95, 115, 0.08);
+}
+
+.report-chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    flex-wrap: wrap;
+}
+
+.report-chart-title {
+    font-size: 15px;
+    color: var(--primary-color);
+    margin-bottom: 4px;
+}
+
+.report-chart-badge {
+    display: inline-block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--primary-color);
+    background-color: rgba(0, 95, 115, 0.1);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.report-chart-body {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.report-chart-legend {
+    flex: 0 0 275px;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 290px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+.report-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    line-height: 1.3;
+}
+
+.report-legend-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.report-chart-canvas-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#reportCanvas {
+    max-width: 100%;
+    height: auto;
+}
+
 /* === Tablas === */
 .data-table {
     width: 100%;
@@ -313,9 +795,11 @@ select {
 
 .data-table th,
 .data-table td {
-    padding: 12px;
+    padding: 10px;
     text-align: left;
     border-bottom: 1px solid var(--border-color);
+    font-size: 13.5px;
+    vertical-align: middle;
 }
 
 .data-table th {
@@ -323,8 +807,35 @@ select {
     color: white;
 }
 
+.sortable-th {
+    cursor: pointer;
+    user-select: none;
+}
+
+.sortable-th:hover {
+    background-color: #004452;
+}
+
 .data-table tr:hover {
     background-color: #f8f9fa;
+}
+
+.nowrap-cell {
+    white-space: nowrap;
+}
+
+.actions-cell {
+    white-space: nowrap;
+}
+
+.num-col {
+    text-align: right !important;
+    white-space: nowrap;
+}
+
+.center-col {
+    text-align: center !important;
+    white-space: nowrap;
 }
 
 /* === Paginación === */
@@ -495,8 +1006,10 @@ select {
         width: 100%;
     }
 
-    .search-box input {
+    .search-box input,
+    .search-box .vetcare-date-wrapper {
         grid-column: 1 / -1;
+        width: 100%;
     }
 
     .search-box button,
@@ -504,6 +1017,27 @@ select {
     .search-box .custom-select {
         width: 100%;
         margin-left: 0 !important;
+    }
+
+    .report-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .report-tab-btn {
+        width: 100%;
+        text-align: center;
+    }
+
+    .report-chart-body {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .report-chart-legend {
+        flex: none;
+        width: 100%;
+        max-height: 180px;
     }
 
     /* Tabla con scroll horizontal */
@@ -580,5 +1114,37 @@ select {
 
     .main-header h1 {
         font-size: 20px;
+    }
+}
+
+@media print {
+    body {
+        background: #ffffff !important;
+    }
+
+    .main-header,
+    .reports-nav-groups,
+    .toolbar,
+    .pagination,
+    #closeChartBtn,
+    #messageBox {
+        display: none !important;
+    }
+
+    .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .report-panel,
+    .report-chart-panel {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+    }
+
+    .data-table {
+        box-shadow: none !important;
     }
 }

@@ -1,11 +1,22 @@
-const API_URL = '/api/clients';
-let clientIdToDelete = null;
+// =====================================================================
+//  VetCare - Equipo 5 (Frontend Módulo de Clientes)
+//  Maneja el listado con búsqueda dinámica (debounce), filtro por fecha,
+//  paginación, mensajes de confirmación con autoocultamiento, modal de
+//  eliminación y formulario de creación/edición (bloqueando la edición
+//  del documento y pidiendo verificación al crear).
+// =====================================================================
 
-// VARIABLES PARA PAGINACIÓN
+const API_URL = '/api/clients';
+
 let allClientsData = [];
 let currentPage = 1;
 let itemsPerPage = 1000;
+let clientIdToDelete = null;
+let pendingClientPayload = null;
+let searchDebounceTimer = null;
+let alertTimeoutId = null;
 
+// Escapa caracteres HTML para prevenir XSS al inyectar texto en el DOM
 function escapeHtml(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -15,8 +26,31 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function formatDate(rawDate) {
+    if (!rawDate) return '-';
+    const d = new Date(rawDate);
+    return Number.isNaN(d.getTime()) ? String(rawDate) : d.toLocaleDateString('es-CO');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-    // === LÓGICA DEL MENÚ HAMBURGUESA MÓVIL ===
+    initMobileMenu();
+
+    const isListPage = document.getElementById('clientsTableBody') !== null;
+    const isFormPage = document.getElementById('clientForm') !== null;
+
+    if (isListPage) {
+        initClientsListPage();
+    }
+
+    if (isFormPage) {
+        initClientFormPage();
+    }
+});
+
+// ---------------------------------------------------------------------
+// Menú de navegación responsivo en móviles
+// ---------------------------------------------------------------------
+function initMobileMenu() {
     const menuToggle = document.getElementById('menuToggle');
     const mainNav = document.getElementById('mainNav');
 
@@ -26,189 +60,200 @@ document.addEventListener('DOMContentLoaded', () => {
             menuToggle.classList.toggle('open');
         });
     }
+}
 
-    const tableBody = document.getElementById('clientsTableBody');
-    const form = document.getElementById('clientForm');
+// ---------------------------------------------------------------------
+// Lógica de la página de listado (index.html)
+// ---------------------------------------------------------------------
+function initClientsListPage() {
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const clearBtn = document.getElementById('clearSearchBtn');
+    const dateFilter = document.getElementById('dateFilter');
 
-    // === LÓGICA PARA INDEX.HTML (LISTADO Y BÚSQUEDA) ===
-    if (tableBody) {
-        loadClients();
+    function applyFilters() {
+        const query = searchInput?.value.trim() || '';
+        const dateVal = dateFilter?.value || '';
 
-        const searchBtn = document.getElementById('searchBtn');
-        const clearBtn = document.getElementById('clearSearchBtn');
-        const searchInput = document.getElementById('searchInput');
+        loadClients(query, dateVal);
 
-        // Elementos de Paginación
-        const limitDropdown = document.getElementById('limitDropdown');
-        const limitTrigger = document.getElementById('limitTrigger');
-        const limitMenu = document.getElementById('limitMenu');
-        const limitLabel = document.getElementById('limitLabel');
-        const prevBtn = document.getElementById('prevBtn');
-        const nextBtn = document.getElementById('nextBtn');
-
-        // Buscar
-        if (searchBtn && searchInput) {
-            searchBtn.addEventListener('click', () => {
-                const query = searchInput.value.trim();
-                if (query) {
-                    loadClients(query);
-                    clearBtn?.classList.remove('hidden');
-                }
-            });
-
-            searchInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    searchBtn.click();
-                }
-            });
+        if (query || dateVal) {
+            clearBtn?.classList.remove('hidden');
+        } else {
+            clearBtn?.classList.add('hidden');
         }
+    }
 
-        // Limpiar búsqueda
-        if (clearBtn && searchInput) {
-            clearBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                loadClients();
-                clearBtn.classList.add('hidden');
-            });
-        }
-
-        // Selector personalizado de cantidad de registros por página
-        if (limitDropdown && limitTrigger && limitMenu && limitLabel) {
-            limitTrigger.addEventListener('click', (e) => {
-                e.stopPropagation();
-                const isOpen = !limitMenu.classList.contains('hidden');
-                limitMenu.classList.toggle('hidden', isOpen);
-                limitDropdown.classList.toggle('open', !isOpen);
-                limitTrigger.setAttribute('aria-expanded', String(!isOpen));
-            });
-
-            limitMenu.querySelectorAll('.custom-select-option').forEach((option) => {
-                option.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    itemsPerPage = parseInt(option.dataset.value, 10) || 1000;
-                    currentPage = 1;
-                    limitLabel.textContent = option.textContent.trim();
-
-                    limitMenu.querySelectorAll('.custom-select-option').forEach((opt) => {
-                        opt.classList.remove('selected');
-                    });
-                    option.classList.add('selected');
-
-                    limitMenu.classList.add('hidden');
-                    limitDropdown.classList.remove('open');
-                    limitTrigger.setAttribute('aria-expanded', 'false');
-
-                    renderClientsTable();
-                });
-            });
-
-            document.addEventListener('click', () => {
-                limitMenu.classList.add('hidden');
-                limitDropdown.classList.remove('open');
-                limitTrigger.setAttribute('aria-expanded', 'false');
-            });
-        }
-
-        // Botón Anterior
-        if (prevBtn) {
-            prevBtn.addEventListener('click', () => {
-                if (currentPage > 1) {
-                    currentPage--;
-                    renderClientsTable();
-                }
-            });
-        }
-
-        // Botón Siguiente
-        if (nextBtn) {
-            nextBtn.addEventListener('click', () => {
-                const totalPages = Math.ceil(allClientsData.length / itemsPerPage);
-                if (currentPage < totalPages) {
-                    currentPage++;
-                    renderClientsTable();
-                }
-            });
-        }
-
-        // Modal de Eliminación
-        const deleteModal = document.getElementById('deleteModal');
-        document.getElementById('cancelDeleteBtn')?.addEventListener('click', () => {
-            deleteModal?.classList.add('hidden');
-            clientIdToDelete = null;
+    // Búsqueda dinámica mientras se escribe
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            clearTimeout(searchDebounceTimer);
+            searchDebounceTimer = setTimeout(applyFilters, 200);
         });
 
-        document.getElementById('confirmDeleteBtn')?.addEventListener('click', async () => {
-            if (!clientIdToDelete) return;
-            deleteModal?.classList.add('hidden');
-            try {
-                const response = await fetch(`${API_URL}/${clientIdToDelete}`, { method: 'DELETE' });
-                const json = await response.json().catch(() => ({}));
-                if (response.ok) {
-                    showMessage(json.message || 'Cliente eliminado correctamente', 'success');
-                    loadClients();
-                } else {
-                    showMessage(json.message || 'Error al eliminar el cliente', 'error');
-                }
-            } catch (error) {
-                showMessage('Error al conectar con el servidor', 'error');
-            } finally {
-                clientIdToDelete = null;
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(searchDebounceTimer);
+                applyFilters();
             }
         });
     }
 
-    // === LÓGICA PARA FORM.HTML (CREAR / EDITAR) ===
-    if (form) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const id = urlParams.get('id');
-
-        if (id) {
-            const pageTitle = document.getElementById('pageTitle');
-            if (pageTitle) pageTitle.textContent = 'Editar Cliente';
-            loadClientForEdit(id);
-        }
-
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            await saveClient(id);
+    if (searchBtn) {
+        searchBtn.addEventListener('click', () => {
+            clearTimeout(searchDebounceTimer);
+            applyFilters();
         });
     }
-});
 
-// 1. OBTENER DATOS DEL BACKEND Y GUARDARLOS
-async function loadClients(query = '') {
+    if (dateFilter) {
+        dateFilter.addEventListener('change', applyFilters);
+    }
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            clearTimeout(searchDebounceTimer);
+            if (searchInput) searchInput.value = '';
+            if (dateFilter) dateFilter.value = '';
+            clearBtn.classList.add('hidden');
+            loadClients('', '');
+        });
+    }
+
+    initLimitDropdown();
+    initPaginationButtons();
+    initDeleteModal();
+
+    // Mostrar mensaje flash si viene de crear o actualizar un cliente
+    const pendingMessage = sessionStorage.getItem('clientFlashMessage');
+    if (pendingMessage) {
+        sessionStorage.removeItem('clientFlashMessage');
+        const messageBox = document.getElementById('messageBox');
+        showAlert(messageBox, pendingMessage, 'success');
+    }
+
+    loadClients('', '');
+}
+
+function initLimitDropdown() {
+    const limitDropdown = document.getElementById('limitDropdown');
+    const limitTrigger = document.getElementById('limitTrigger');
+    const limitMenu = document.getElementById('limitMenu');
+    const limitLabel = document.getElementById('limitLabel');
+
+    if (!limitDropdown || !limitTrigger || !limitMenu || !limitLabel) return;
+
+    limitTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = !limitMenu.classList.contains('hidden');
+        limitMenu.classList.toggle('hidden', isOpen);
+        limitDropdown.classList.toggle('open', !isOpen);
+        limitTrigger.setAttribute('aria-expanded', String(!isOpen));
+    });
+
+    limitMenu.querySelectorAll('.custom-select-option').forEach((option) => {
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            itemsPerPage = parseInt(option.dataset.value, 10) || 1000;
+            currentPage = 1;
+            limitLabel.textContent = option.textContent.trim();
+
+            limitMenu.querySelectorAll('.custom-select-option').forEach((opt) => opt.classList.remove('selected'));
+            option.classList.add('selected');
+
+            limitMenu.classList.add('hidden');
+            limitDropdown.classList.remove('open');
+            limitTrigger.setAttribute('aria-expanded', 'false');
+
+            renderClientsTable();
+        });
+    });
+
+    document.addEventListener('click', () => {
+        limitMenu.classList.add('hidden');
+        limitDropdown.classList.remove('open');
+        limitTrigger.setAttribute('aria-expanded', 'false');
+    });
+}
+
+function initPaginationButtons() {
+    document.getElementById('prevBtn')?.addEventListener('click', () => {
+        if (currentPage > 1) {
+            currentPage--;
+            renderClientsTable();
+        }
+    });
+
+    document.getElementById('nextBtn')?.addEventListener('click', () => {
+        const totalPages = Math.ceil(allClientsData.length / itemsPerPage);
+        if (currentPage < totalPages) {
+            currentPage++;
+            renderClientsTable();
+        }
+    });
+}
+
+function initDeleteModal() {
+    const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+    const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+    const deleteModal = document.getElementById('deleteModal');
+
+    confirmDeleteBtn?.addEventListener('click', async () => {
+        if (!clientIdToDelete) return;
+        await executeDeleteClient(clientIdToDelete);
+        closeDeleteModal();
+    });
+
+    cancelDeleteBtn?.addEventListener('click', closeDeleteModal);
+
+    deleteModal?.addEventListener('click', (e) => {
+        if (e.target === deleteModal) {
+            closeDeleteModal();
+        }
+    });
+}
+
+async function loadClients(query = '', date = '') {
     const tableBody = document.getElementById('clientsTableBody');
-    tableBody.innerHTML = '<tr><td colspan="7" class="loading">Cargando...</td></tr>';
+    if (!tableBody) return;
+
+    tableBody.innerHTML = '<tr><td colspan="8" class="loading">Cargando...</td></tr>';
 
     try {
-        const url = query ? `${API_URL}?q=${encodeURIComponent(query)}` : API_URL;
-        const response = await fetch(url);
-        const json = await response.json();
+        const params = new URLSearchParams();
+        if (query) params.set('q', query);
+        if (date) params.set('date', date);
+        const qs = params.toString();
+        const url = qs ? `${API_URL}?${qs}` : API_URL;
 
-        if (response.ok && json.ok && Array.isArray(json.data) && json.data.length > 0) {
+        const response = await fetch(url);
+        const json = await response.json().catch(() => ({}));
+
+        if (response.ok && json.ok && Array.isArray(json.data)) {
             allClientsData = json.data;
             currentPage = 1;
             renderClientsTable();
         } else {
             allClientsData = [];
-            renderClientsTable();
+            renderClientsTable(json.message || 'No se pudieron cargar los clientes.');
         }
     } catch (error) {
         console.error('Error al cargar clientes:', error);
-        tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error al conectar con el servidor.</td></tr>';
+        tableBody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error al conectar con el servidor.</td></tr>';
     }
 }
 
-// 2. DIBUJAR SOLO LA PÁGINA ACTUAL EN LA TABLA
-function renderClientsTable() {
+function renderClientsTable(errorMessage = null) {
     const tableBody = document.getElementById('clientsTableBody');
     const pageInfo = document.getElementById('pageInfo');
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
 
+    if (!tableBody) return;
+
     if (allClientsData.length === 0) {
-        tableBody.innerHTML = '<tr><td colspan="7" class="text-center">No se encontraron clientes.</td></tr>';
+        tableBody.innerHTML = `<tr><td colspan="8" class="text-center">${escapeHtml(errorMessage || 'No hay clientes registrados que coincidan con el filtro.')}</td></tr>`;
         if (pageInfo) pageInfo.textContent = '0 resultados';
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
@@ -223,22 +268,27 @@ function renderClientsTable() {
     const clientsToShow = allClientsData.slice(startIndex, endIndex);
 
     tableBody.innerHTML = '';
+
+    // Orden exacto de columnas:
+    // 1. Fecha Registro | 2. Documento | 3. Nombre Completo | 4. Teléfono
+    // 5. Correo | 6. Ciudad | 7. Mascotas | 8. Acciones
     clientsToShow.forEach((client) => {
-        const row = document.createElement('tr');
-        const fullName = client.full_name || `${client.first_name} ${client.last_name}`;
-        row.innerHTML = `
-            <td>${escapeHtml(client.document_number)}</td>
+        const fullName = `${client.first_name || ''} ${client.last_name || ''}`.trim();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="nowrap-cell">${escapeHtml(formatDate(client.created_at))}</td>
+            <td class="nowrap-cell">${escapeHtml(client.document_number)}</td>
             <td>${escapeHtml(fullName)}</td>
-            <td>${escapeHtml(client.phone || '-')}</td>
+            <td class="nowrap-cell">${escapeHtml(client.phone)}</td>
             <td>${escapeHtml(client.email || '-')}</td>
-            <td>${escapeHtml(client.city || '-')}</td>
-            <td><strong>${Number(client.total_pets) || 0}</strong></td>
-            <td class="actions">
-                <a href="form.html?id=${encodeURIComponent(client.id)}" class="btn-edit">Editar</a>
-                <button type="button" onclick="deleteClient(${Number(client.id)})" class="btn-delete">Eliminar</button>
+            <td class="nowrap-cell">${escapeHtml(client.city)}</td>
+            <td class="text-center"><strong>${Number(client.total_pets) || 0}</strong></td>
+            <td class="actions-cell">
+                <a href="/form.html?id=${encodeURIComponent(client.id)}" class="btn-edit">Editar</a>
+                <button type="button" class="btn-delete" onclick="openDeleteModal(${Number(client.id)}, '${escapeHtml(fullName)}')">Eliminar</button>
             </td>
         `;
-        tableBody.appendChild(row);
+        tableBody.appendChild(tr);
     });
 
     if (pageInfo) {
@@ -248,102 +298,203 @@ function renderClientsTable() {
     if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 }
 
-function deleteClient(id) {
+window.openDeleteModal = function (id, name) {
     clientIdToDelete = id;
     const deleteModal = document.getElementById('deleteModal');
+    const deleteClientName = document.getElementById('deleteClientName');
+    if (deleteClientName) deleteClientName.textContent = name || 'este cliente';
     if (deleteModal) deleteModal.classList.remove('hidden');
+};
+
+function closeDeleteModal() {
+    clientIdToDelete = null;
+    const deleteModal = document.getElementById('deleteModal');
+    if (deleteModal) deleteModal.classList.add('hidden');
 }
 
-// --- FUNCIONES DEL FORMULARIO DE CLIENTES ---
+async function executeDeleteClient(id) {
+    const messageBox = document.getElementById('messageBox');
+    try {
+        const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+        const json = await response.json().catch(() => ({}));
+
+        if (response.ok && json.ok) {
+            showAlert(messageBox, json.message || 'Cliente eliminado correctamente.', 'success');
+            const query = document.getElementById('searchInput')?.value.trim() || '';
+            const dateVal = document.getElementById('dateFilter')?.value || '';
+            loadClients(query, dateVal);
+        } else {
+            showAlert(messageBox, json.message || 'No se pudo eliminar el cliente.', 'error');
+        }
+    } catch (error) {
+        console.error('Error al eliminar cliente:', error);
+        showAlert(messageBox, 'Error de conexión al intentar eliminar el cliente.', 'error');
+    }
+}
+
+// ---------------------------------------------------------------------
+// Lógica del formulario de crear / editar cliente (form.html)
+// ---------------------------------------------------------------------
+function initClientFormPage() {
+    const params = new URLSearchParams(window.location.search);
+    const clientId = params.get('id');
+    const form = document.getElementById('clientForm');
+    const pageTitle = document.getElementById('pageTitle');
+    const docInput = document.getElementById('document_number');
+
+    const confirmDocModal = document.getElementById('confirmDocModal');
+    const confirmDocBtn = document.getElementById('confirmDocBtn');
+    const cancelDocBtn = document.getElementById('cancelDocBtn');
+
+    if (clientId) {
+        if (pageTitle) pageTitle.textContent = 'Editar Cliente';
+        // El documento funciona como llave del cliente y no se puede modificar al editar
+        if (docInput) {
+            docInput.disabled = true;
+            docInput.readOnly = true;
+        }
+        loadClientForEdit(clientId);
+    }
+
+    form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await handleClientFormSubmit(clientId);
+    });
+
+    confirmDocBtn?.addEventListener('click', async () => {
+        if (!pendingClientPayload) return;
+        const payloadToSave = pendingClientPayload;
+        closeConfirmDocModal();
+        await saveClientRequest(null, payloadToSave);
+    });
+
+    cancelDocBtn?.addEventListener('click', closeConfirmDocModal);
+
+    confirmDocModal?.addEventListener('click', (e) => {
+        if (e.target === confirmDocModal) {
+            closeConfirmDocModal();
+        }
+    });
+}
+
+function openConfirmDocModal(documentNumber, payload) {
+    pendingClientPayload = payload;
+    const modal = document.getElementById('confirmDocModal');
+    const docValueEl = document.getElementById('confirmDocValue');
+    if (docValueEl) docValueEl.textContent = documentNumber;
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeConfirmDocModal() {
+    pendingClientPayload = null;
+    const modal = document.getElementById('confirmDocModal');
+    if (modal) modal.classList.add('hidden');
+}
+
 async function loadClientForEdit(id) {
+    const errorBox = document.getElementById('errorBox');
     try {
         const response = await fetch(`${API_URL}/${id}`);
         const json = await response.json().catch(() => ({}));
 
-        if (response.ok && json.ok && json.data) {
-            const c = json.data;
-            document.getElementById('document_number').value = c.document_number || '';
-            document.getElementById('first_name').value = c.first_name || '';
-            document.getElementById('last_name').value = c.last_name || '';
-            document.getElementById('phone').value = c.phone || '';
-            document.getElementById('email').value = c.email || '';
-            document.getElementById('address').value = c.address || '';
-            document.getElementById('city').value = c.city || '';
-        } else {
-            showError(json.message || 'No se pudo cargar la información del cliente.');
+        if (!response.ok || !json.ok || !json.data) {
+            showAlert(errorBox, json.message || 'No se pudo cargar la información del cliente.', 'error');
+            return;
         }
+
+        const c = json.data;
+        setValue('document_number', c.document_number);
+        setValue('first_name', c.first_name);
+        setValue('last_name', c.last_name);
+        setValue('phone', c.phone);
+        setValue('email', c.email || '');
+        setValue('address', c.address || '');
+        setValue('city', c.city);
     } catch (error) {
-        showError('Error al cargar los datos del cliente');
+        console.error('Error al cargar cliente para editar:', error);
+        showAlert(errorBox, 'Error de conexión al cargar los datos del cliente.', 'error');
     }
 }
 
-async function saveClient(id) {
-    const errorAlert = document.getElementById('errorAlert');
-    if (errorAlert) errorAlert.classList.add('hidden');
+async function handleClientFormSubmit(clientId) {
+    const errorBox = document.getElementById('errorBox');
+    errorBox?.classList.add('hidden');
 
-    const documentNumber = document.getElementById('document_number').value.trim();
-    const firstName = document.getElementById('first_name').value.trim();
-    const lastName = document.getElementById('last_name').value.trim();
-    const phone = document.getElementById('phone').value.trim();
-    const email = document.getElementById('email').value.trim();
-    const address = document.getElementById('address').value.trim();
-    const city = document.getElementById('city').value.trim();
+    const payload = {
+        document_number: getValue('document_number'),
+        first_name: getValue('first_name'),
+        last_name: getValue('last_name'),
+        phone: getValue('phone'),
+        email: getValue('email'),
+        address: getValue('address'),
+        city: getValue('city'),
+    };
 
-    if (!documentNumber || !firstName || !lastName || !phone || !city) {
-        showError('Documento, nombres, apellidos, teléfono y ciudad son obligatorios.');
+    if ((!clientId && !payload.document_number) || !payload.first_name || !payload.last_name || !payload.phone || !payload.city) {
+        showAlert(errorBox, 'Por favor completa los campos obligatorios (documento, nombres, apellidos, teléfono y ciudad).', 'error');
         return;
     }
 
-    const payload = {
-        document_number: documentNumber,
-        first_name: firstName,
-        last_name: lastName,
-        phone,
-        email: email || null,
-        address: address || null,
-        city
-    };
+    if (!clientId) {
+        openConfirmDocModal(payload.document_number, payload);
+        return;
+    }
 
-    const method = id ? 'PUT' : 'POST';
-    const fetchUrl = id ? `${API_URL}/${id}` : API_URL;
-    const saveBtn = document.getElementById('saveBtn');
+    await saveClientRequest(clientId, payload);
+}
 
-    if (saveBtn) saveBtn.disabled = true;
+async function saveClientRequest(clientId, payload) {
+    const errorBox = document.getElementById('errorBox');
+    const url = clientId ? `${API_URL}/${clientId}` : API_URL;
+    const method = clientId ? 'PUT' : 'POST';
 
     try {
-        const response = await fetch(fetchUrl, {
+        const response = await fetch(url, {
             method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
         });
-
         const json = await response.json().catch(() => ({}));
 
-        if (response.ok) {
-            window.location.href = 'index.html';
+        if (response.ok && json.ok) {
+            sessionStorage.setItem(
+                'clientFlashMessage',
+                clientId ? 'Cliente actualizado correctamente.' : 'Cliente creado correctamente.'
+            );
+            window.location.href = '/index.html';
         } else {
-            showError(json.message || 'Error al guardar el cliente');
-            if (saveBtn) saveBtn.disabled = false;
+            showAlert(errorBox, json.message || 'No se pudo guardar el cliente.', 'error');
         }
-    } catch (e) {
-        showError('Error de conexión con el servidor.');
-        if (saveBtn) saveBtn.disabled = false;
+    } catch (error) {
+        console.error('Error al guardar cliente:', error);
+        showAlert(errorBox, 'Error de conexión al guardar los datos del cliente.', 'error');
     }
 }
 
-function showError(msg) {
-    const alertBox = document.getElementById('errorAlert');
-    if (alertBox) {
-        alertBox.textContent = msg;
-        alertBox.classList.remove('hidden');
-    }
+function getValue(id) {
+    return document.getElementById(id)?.value.trim() || '';
 }
 
-function showMessage(text, type) {
-    const box = document.getElementById('messageBox');
+function setValue(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.value = val ?? '';
+}
+
+function showAlert(box, message, type = 'error', durationMs = 1000) {
     if (!box) return;
-    box.textContent = text;
-    box.className = `alert alert-${type}`;
+    if (alertTimeoutId) {
+        clearTimeout(alertTimeoutId);
+        alertTimeoutId = null;
+    }
+
+    box.textContent = message;
+    box.className = `alert ${type === 'success' ? 'alert-success' : 'alert-error'}`;
     box.classList.remove('hidden');
-    setTimeout(() => box.classList.add('hidden'), 5000);
+
+    if (type === 'success' && durationMs > 0) {
+        alertTimeoutId = setTimeout(() => {
+            box.classList.add('hidden');
+            alertTimeoutId = null;
+        }, durationMs);
+    }
 }
