@@ -3,9 +3,10 @@ const path = require('path');
 const express = require('express');
 const pool = require('./config/pool');
 
-// 1. Importar las rutas de Clientes y de Ventas (incluye /api/products y /api/sales)
+// 1. Importar las rutas de Clientes, Ventas (incluye /api/products y /api/sales) y Reportes
 const clientRoutes = require('./routes/client.routes');
 const saleRoutes = require('./routes/sale.routes');
+const reportRoutes = require('./routes/report.routes');
 
 const app = express();
 
@@ -19,7 +20,7 @@ app.use(express.json());
 // Servir recursos estáticos (CSS, JS, imágenes) desde src/public
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Servir vistas HTML principales desde src/views (si las mantienes en HTML estático)
+// Servir vistas HTML principales desde src/views
 const viewsDir = path.join(__dirname, 'views');
 app.get(['/', '/index.html'], (req, res) => {
   res.sendFile(path.join(viewsDir, 'clients', 'index.html'));
@@ -33,11 +34,14 @@ app.get('/sales.html', (req, res) => {
 app.get('/form-sale.html', (req, res) => {
   res.sendFile(path.join(viewsDir, 'sales', 'form-sale.html'));
 });
+app.get('/reports.html', (req, res) => {
+  res.sendFile(path.join(viewsDir, 'reports', 'reports.html'));
+});
 
 app.get('/api', (req, res) => {
   res.json({
     ok: true,
-    message: 'API VetCare activa - Equipo 5. Prueba /api/clients, /api/sales o /api/products',
+    message: 'API VetCare activa - Equipo 5. Prueba /api/clients, /api/sales, /api/products o /api/reports',
   });
 });
 
@@ -62,6 +66,7 @@ app.get('/api/health', async (req, res) => {
 // 2. Activar los endpoints para que el frontend pueda consultarlos
 app.use('/api/clients', clientRoutes);
 app.use('/api', saleRoutes);
+app.use('/api/reports', reportRoutes);
 
 // 404 para rutas de API no encontradas
 app.use('/api', (req, res) => {
