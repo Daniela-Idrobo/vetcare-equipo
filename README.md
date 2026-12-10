@@ -183,7 +183,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Filas dinámicas, subtotales y total:**
   ![Agregar producto registrar](docs/capturas/agregarproductoregistrar.png)
 * **Eliminación de fila y registro (`POST /api/sales`):**
-  ![Eliminar producto agregado](docs/capturas/eliminarproductoagregadoyco.png)
+  ![Eliminar producto agregado](docs/capturas/eliminarproductoagregadoyconfirmarventa.png)
 * **Nueva venta reflejada en `sales.html`:**
   ![Verificar venta hecha](docs/capturas/verificarventahecha.png)
 * **Modal de confirmación para anular venta:**
