@@ -15,7 +15,14 @@ function parseId(rawId) {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function normalizeClientPayload(body) {
+function normalizeDateFilter(rawDate) {
+  if (typeof rawDate !== 'string') return null;
+  const trimmed = rawDate.trim();
+  if (!trimmed) return null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(trimmed) ? trimmed : 'INVALID';
+}
+
+function normalizeClientPayload(body, { isUpdate = false } = {}) {
   const { document_number, first_name, last_name, phone, email, address, city } = body;
 
   const doc = String(document_number ?? '').trim();
@@ -26,9 +33,11 @@ function normalizeClientPayload(body) {
   const addressTrim = String(address ?? '').trim();
   const cityTrim = String(city ?? '').trim();
 
-  if (!doc || !firstName || !lastName || !phoneTrim || !cityTrim) {
+  if ((!isUpdate && !doc) || !firstName || !lastName || !phoneTrim || !cityTrim) {
     return {
-      error: 'El documento, nombre, apellido, teléfono y ciudad son obligatorios.',
+      error: isUpdate
+        ? 'Los nombres, apellidos, teléfono y ciudad son obligatorios.'
+        : 'El documento, nombre, apellido, teléfono y ciudad son obligatorios.',
       data: null,
     };
   }
@@ -36,7 +45,7 @@ function normalizeClientPayload(body) {
   return {
     error: null,
     data: {
-      document_number: doc,
+      document_number: doc || null,
       first_name: firstName,
       last_name: lastName,
       phone: phoneTrim,
@@ -58,7 +67,7 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
     return res.status(400).json({
       ok: false,
       message:
-        'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas o ventas).',
+        'No se puede completar la operación porque el cliente tiene registros asociados (como mascotas).',
     });
   }
   if (err && err.code === '23502') {
@@ -83,11 +92,19 @@ function handlePgError(err, res, fallbackMessage, statusCode = 500) {
 // Endpoints CRUD de clientes
 // ---------------------------------------------------------------------
 
-// GET /api/clients?q=texto
+// GET /api/clients?q=texto&date=YYYY-MM-DD
 async function getAllClients(req, res) {
+  const dateFilter = normalizeDateFilter(req.query.date);
+  if (dateFilter === 'INVALID') {
+    return res.status(400).json({
+      ok: false,
+      message: 'El filtro de fecha debe tener el formato YYYY-MM-DD.',
+    });
+  }
+
   try {
     const search = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    const rows = await clientModel.findAll(search || null);
+    const rows = await clientModel.findAll(search || null, dateFilter);
 
     return res.json({
       ok: true,
@@ -122,7 +139,7 @@ async function getClientById(req, res) {
 
 // POST /api/clients
 async function createClient(req, res) {
-  const { error, data } = normalizeClientPayload(req.body || {});
+  const { error, data } = normalizeClientPayload(req.body || {}, { isUpdate: false });
   if (error) {
     return res.status(400).json({ ok: false, message: error });
   }
@@ -143,7 +160,7 @@ async function updateClient(req, res) {
     return res.status(400).json({ ok: false, message: 'ID de cliente inválido.' });
   }
 
-  const { error, data } = normalizeClientPayload(req.body || {});
+  const { error, data } = normalizeClientPayload(req.body || {}, { isUpdate: true });
   if (error) {
     return res.status(400).json({ ok: false, message: error });
   }
