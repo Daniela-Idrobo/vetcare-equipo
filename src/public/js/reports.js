@@ -71,8 +71,8 @@ const REPORTS_CONFIG = {
     },
     'clients-no-appointments': {
         title: '¿Qué clientes están registrados en el sistema pero nunca han agendado una cita para ninguna de sus mascotas?',
-        subtitle: 'Filtra por documento o nombre del cliente.',
-        placeholder: 'Buscar documento o cliente...',
+        subtitle: 'Filtra por documento, nombre del cliente o nombre de la mascota.',
+        placeholder: 'Buscar documento, cliente o mascota...',
         endpoint: '/clients/without-appointments',
         filters: [],
         chart: {
@@ -81,31 +81,26 @@ const REPORTS_CONFIG = {
             badge: 'Gráfica de barras · Por cliente',
             isCount: true,
             buildSeries: (rows) =>
-                rows.map((r) => ({
-                    label: `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente',
-                    value: Number(r.total_pets) || 0,
-                })),
+                aggregateCounts(rows, (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente'),
         },
         headers: [
             { label: 'Documento', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
             { label: 'Cliente', sortValue: (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim().toLowerCase() },
-            { label: 'Total Mascotas', className: 'num-col', sortValue: (r) => Number(r.total_pets) || 0 },
+            { label: 'Mascota', sortValue: (r) => String(r.pet_name || '').toLowerCase() },
         ],
         renderRow: (r) => `
             <td class="center-col">${escapeHtml(r.document_number)}</td>
             <td>${escapeHtml(`${r.first_name || ''} ${r.last_name || ''}`.trim())}</td>
-            <td class="num-col"><strong>${Number(r.total_pets) || 0}</strong></td>
+            <td>${escapeHtml(r.pet_name || '-')}</td>
         `,
         matches: (r, { q }) => {
             if (!q) return true;
             const doc = String(r.document_number || '').toLowerCase();
             const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase();
-            return doc.includes(q) || fullName.includes(q);
+            const pet = String(r.pet_name || '').toLowerCase();
+            return doc.includes(q) || fullName.includes(q) || pet.includes(q);
         },
-        summarize: (rows) => {
-            const totalPets = rows.reduce((acc, r) => acc + (Number(r.total_pets) || 0), 0);
-            return [`Total mascotas sin citas: ${totalPets.toLocaleString('es-CO')}`];
-        },
+        summarize: (rows) => [`Mascotas sin citas: ${rows.length.toLocaleString('es-CO')}`],
     },
     'pets-by-city': {
         title: '¿Cuántas mascotas hay registradas por cada ciudad de cliente y cuál es su peso promedio?',
