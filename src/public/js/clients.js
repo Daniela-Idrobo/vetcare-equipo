@@ -43,6 +43,26 @@ function formatDate(rawDate) {
     return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
 }
 
+function toIsoDate(rawDate) {
+    if (!rawDate) return '';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const y = rawDate.getFullYear();
+        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const d = String(rawDate.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(str);
+    if (isoMatch) return isoMatch[1];
+
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return str.slice(0, 10);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     initMobileMenu();
 
@@ -242,8 +262,13 @@ async function loadClients(query = '', date = '') {
         const json = await response.json().catch(() => ({}));
 
         if (response.ok && json.ok && Array.isArray(json.data)) {
-            allClientsData = json.data.slice().sort((a, b) =>
-               new Date(b.created_at) - new Date(a.created_at) || b.id - a.id
+            let rows = json.data;
+            if (date) {
+                rows = rows.filter((c) => toIsoDate(c.created_at) === date);
+            }
+
+            allClientsData = rows.slice().sort((a, b) =>
+                new Date(b.created_at) - new Date(a.created_at) || b.id - a.id
             );
             currentPage = 1;
             renderClientsTable();
