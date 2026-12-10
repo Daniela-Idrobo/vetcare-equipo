@@ -71,8 +71,8 @@ const REPORTS_CONFIG = {
     },
     'clients-no-appointments': {
         title: '¿Qué clientes están registrados en el sistema pero nunca han agendado una cita para ninguna de sus mascotas?',
-        subtitle: 'Filtra por documento, nombre del cliente o nombre de la mascota.',
-        placeholder: 'Buscar documento, cliente o mascota...',
+        subtitle: 'Filtra por documento o nombre del cliente.',
+        placeholder: 'Buscar documento o cliente...',
         endpoint: '/clients/without-appointments',
         filters: [],
         chart: {
@@ -81,26 +81,31 @@ const REPORTS_CONFIG = {
             badge: 'Gráfica de barras · Por cliente',
             isCount: true,
             buildSeries: (rows) =>
-                aggregateCounts(rows, (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente'),
+                rows.map((r) => ({
+                    label: `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente',
+                    value: Number(r.total_pets) || 0,
+                })),
         },
         headers: [
             { label: 'Documento', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
             { label: 'Cliente', sortValue: (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim().toLowerCase() },
-            { label: 'Mascota', sortValue: (r) => String(r.pet_name || '').toLowerCase() },
+            { label: 'Total Mascotas', className: 'num-col', sortValue: (r) => Number(r.total_pets) || 0 },
         ],
         renderRow: (r) => `
             <td class="center-col">${escapeHtml(r.document_number)}</td>
             <td>${escapeHtml(`${r.first_name || ''} ${r.last_name || ''}`.trim())}</td>
-            <td>${escapeHtml(r.pet_name)}</td>
+            <td class="num-col"><strong>${Number(r.total_pets) || 0}</strong></td>
         `,
         matches: (r, { q }) => {
             if (!q) return true;
             const doc = String(r.document_number || '').toLowerCase();
             const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase();
-            const pet = String(r.pet_name || '').toLowerCase();
-            return doc.includes(q) || fullName.includes(q) || pet.includes(q);
+            return doc.includes(q) || fullName.includes(q);
         },
-        summarize: () => [],
+        summarize: (rows) => {
+            const totalPets = rows.reduce((acc, r) => acc + (Number(r.total_pets) || 0), 0);
+            return [`Total mascotas sin citas: ${totalPets.toLocaleString('es-CO')}`];
+        },
     },
     'pets-by-city': {
         title: '¿Cuántas mascotas hay registradas por cada ciudad de cliente y cuál es su peso promedio?',
@@ -224,9 +229,10 @@ const REPORTS_CONFIG = {
     },
     'unsold-products': {
         title: '¿Qué productos del catálogo están disponibles en inventario pero nunca se han vendido?',
-        subtitle: 'El stock corresponde a las unidades disponibles actualmente en inventario.',
+        subtitle: 'El stock corresponde a las unidades disponibles actualmente en inventario (stock mínimo desde 1).',
         placeholder: 'Buscar producto...',
         endpoint: '/sales/unsold-products',
+        minAllowedStock: 1,
         filters: ['minStock'],
         chart: {
             type: 'bar',
@@ -253,7 +259,7 @@ const REPORTS_CONFIG = {
             const prod = String(r.product_name || '').toLowerCase();
             const stock = Number(r.stock) || 0;
             if (q && !prod.includes(q)) return false;
-            if (Number.isFinite(minStock) && minStock > 0 && stock < minStock) return false;
+            if (Number.isFinite(minStock) && minStock >= 1 && stock < minStock) return false;
             return true;
         },
         summarize: (rows) => {
@@ -441,6 +447,32 @@ function validateAndAdjustMinAmount({ adjustIfBelow = false } = {}) {
     return { belowFloor: false, message: '' };
 }
 
+function validateAndAdjustMinStock({ adjustIfBelow = false } = {}) {
+    const cfg = REPORTS_CONFIG[activeReportKey];
+    const minStockInput = document.getElementById('reportMinStockFilter');
+    if (!cfg || !minStockInput || typeof cfg.minAllowedStock !== 'number') {
+        return { belowFloor: false, message: '' };
+    }
+
+    const raw = minStockInput.value.trim();
+    if (raw === '') {
+        return { belowFloor: false, message: '' };
+    }
+
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < cfg.minAllowedStock) {
+        if (adjustIfBelow) {
+            minStockInput.value = String(cfg.minAllowedStock);
+        }
+        return {
+            belowFloor: true,
+            message: `El stock mínimo para este reporte no puede ser cero ni negativo (mínimo ${cfg.minAllowedStock} unidad).`,
+        };
+    }
+
+    return { belowFloor: false, message: '' };
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const menuToggle = document.getElementById('menuToggle');
     const mainNav = document.getElementById('mainNav');
@@ -495,9 +527,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const minAmountInput = document.getElementById('reportMinAmountFilter');
     const minStockInput = document.getElementById('reportMinStockFilter');
 
-    const triggerFilterUpdate = (adjustMinOnCommit = false) => {
-        if (adjustMinOnCommit) {
+    const triggerFilterUpdate = (adjustOnCommit = false) => {
+        if (adjustOnCommit) {
             validateAndAdjustMinAmount({ adjustIfBelow: true });
+            validateAndAdjustMinStock({ adjustIfBelow: true });
         }
         applyClientSideFilters();
         updateClearButtonVisibility();
@@ -542,6 +575,18 @@ document.addEventListener('DOMContentLoaded', () => {
         searchDebounceTimer = setTimeout(() => triggerFilterUpdate(false), 200);
     });
 
+    minStockInput?.addEventListener('blur', () => {
+        triggerFilterUpdate(true);
+    });
+
+    minStockInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(searchDebounceTimer);
+            triggerFilterUpdate(true);
+        }
+    });
+
     minStockInput?.addEventListener('input', () => {
         clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => triggerFilterUpdate(false), 200);
@@ -570,6 +615,7 @@ function configureFilterInputsForActiveReport() {
     const minAmountGroup = document.getElementById('minAmountGroup');
     const minAmountInput = document.getElementById('reportMinAmountFilter');
     const minStockGroup = document.getElementById('minStockGroup');
+    const minStockInput = document.getElementById('reportMinStockFilter');
 
     if (searchInput) {
         searchInput.placeholder = cfg.placeholder || 'Buscar...';
@@ -579,6 +625,11 @@ function configureFilterInputsForActiveReport() {
         minAmountInput.min = '0';
         const minFloor = typeof cfg.minAllowedAmount === 'number' ? cfg.minAllowedAmount : 200000;
         minAmountInput.placeholder = `Ej. ${minFloor}`;
+    }
+
+    if (minStockInput) {
+        minStockInput.min = typeof cfg.minAllowedStock === 'number' ? String(cfg.minAllowedStock) : '1';
+        minStockInput.placeholder = 'Ej. 5';
     }
 
     const activeFilters = new Set(cfg.filters || []);
@@ -839,16 +890,21 @@ function applyClientSideFilters() {
     const minAmount = minAmountRaw !== '' ? Number(minAmountRaw) : NaN;
     const minStock = minStockRaw !== '' ? Number(minStockRaw) : NaN;
 
-    const minCheck = validateAndAdjustMinAmount({ adjustIfBelow: false });
+    const minAmountCheck = validateAndAdjustMinAmount({ adjustIfBelow: false });
+    const minStockCheck = validateAndAdjustMinStock({ adjustIfBelow: false });
     const invalidDateRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
     if (invalidDateRange) {
         setDateRangeInvalidState(true);
         showReportWarning('Rango de fechas inválido: la fecha "Desde" no puede ser posterior a la fecha "Hasta".');
         filteredReportRows = [];
-    } else if (minCheck.belowFloor) {
+    } else if (minAmountCheck.belowFloor) {
         clearDateRangeInvalidState();
-        showReportWarning(minCheck.message);
+        showReportWarning(minAmountCheck.message);
+        filteredReportRows = [];
+    } else if (minStockCheck.belowFloor) {
+        clearDateRangeInvalidState();
+        showReportWarning(minStockCheck.message);
         filteredReportRows = [];
     } else {
         clearDateRangeInvalidState();
@@ -877,9 +933,11 @@ function applyClientSideFilters() {
     renderReportTable(
         invalidDateRange
             ? 'Corrige el rango de fechas para ver los registros.'
-            : minCheck.belowFloor
-                ? `${minCheck.message} Ajusta el monto o sal del campo para restablecerlo.`
-                : null
+            : minAmountCheck.belowFloor
+                ? `${minAmountCheck.message} Ajusta el monto o sal del campo para restablecerlo.`
+                : minStockCheck.belowFloor
+                    ? `${minStockCheck.message} Ingresa 1 o más, o sal del campo para restablecerlo.`
+                    : null
     );
     if (isChartVisible) {
         renderActiveReportChart();
