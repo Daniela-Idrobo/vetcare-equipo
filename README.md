@@ -13,10 +13,13 @@
 ## 🎯 Descripción del Proyecto
 
 ### Módulo de Clientes (`vetcare.clients`)
-Gestiona el registro, consulta, búsqueda, edición y eliminación de clientes de la clínica veterinaria, integrando el conteo de mascotas asociadas (`total_pets`) mediante `LEFT JOIN` hacia `vetcare.pets` y el control de integridad referencial ante registros dependientes.
+Gestiona el registro, consulta, búsqueda, edición y eliminación de clientes de la clínica veterinaria, integrando el conteo de mascotas asociadas (`total_pets`) mediante `LEFT JOIN` hacia `vetcare.pets`, filtro por fecha de registro, verificación/bloqueo de documento y control de integridad referencial ante registros dependientes.
 
 ### Módulo de Ventas y Detalle (`vetcare.sales` + `vetcare.sale_items` + `vetcare.products`)
-Gestiona el historial de ventas y el registro de nuevas compras sobre el catálogo de productos (`vetcare.products`), calculando subtotales y totales, permitiendo búsquedas, paginación y anulación transaccional de ventas y sus ítems asociados.
+Gestiona el historial de ventas y el registro de nuevas compras sobre el catálogo de productos (`vetcare.products`), calculando subtotales y totales, permitiendo búsquedas, filtro por fecha, paginación y anulación transaccional de ventas y sus ítems asociados.
+
+### Módulo de Reportes Analíticos (`reports.html` + `reports.js` + `/api/reports/...`)
+Integra ocho consultas analíticas de negocio (cuatro de Clientes y cuatro de Ventas) construidas con SQL manual parametrizado (`JOIN`, `LEFT JOIN`, funciones de agregación `COUNT`, `SUM`, `AVG`, `GROUP BY` y `HAVING`), acompañadas de pestañas agrupadas, filtros dinámicos, validación de rango de fechas, barra de resumen, ordenamiento por columna, gráficas automáticas en `<canvas>` y vista de impresión/PDF.
 
 En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de las clínicas veterinarias (datos duplicados, información dispersa, inconsistencia al registrar compras y falta de métricas) mediante una arquitectura web sobre Node.js, Express y PostgreSQL en Neon, adhiriéndose estrictamente a la **Regla de Oro del curso**: cero uso de ORM, consultas SQL escritas a mano y 100 % parametrizadas (`$1, $2...`) para prevenir inyecciones SQL.
 
@@ -26,7 +29,7 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Base de Datos:** PostgreSQL alojada en [Neon.tech](https://neon.tech/)
 * **Backend:** Node.js con Express.js
 * **Driver DB:** `pg` (node-postgres)
-* **Frontend:** HTML5, CSS3 puro con diseño responsivo y Vanilla JavaScript (Fetch API)
+* **Frontend:** HTML5, CSS3 puro con diseño responsivo, Canvas API para gráficas y Vanilla JavaScript (Fetch API)
 
 ---
 
@@ -34,14 +37,14 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 
 * **Patrón MVC y Estructura de Carpetas:** El proyecto se organiza bajo la arquitectura Modelo-Vista-Controlador en `src/`:
   * `src/config/pool.js`: Configuración del pool de conexiones a PostgreSQL en Neon.
-  * `src/models/`: Modelos con consultas SQL parametrizadas (`client.model.js`, `product.model.js`, `sale.model.js`).
-  * `src/controllers/`: Controladores que reciben la petición HTTP, validan datos, invocan los modelos y manejan errores (`client.controller.js`, `sale.controller.js`).
-  * `src/routes/`: Enrutadores modulares de Express (`client.routes.js`, `sale.routes.js`).
-  * `src/views/`: Vistas HTML de los módulos (`clients/index.html`, `clients/form.html`, `sales/sales.html`, `sales/form-sale.html`).
-  * `src/public/`: Recursos estáticos servidos al navegador (`css/style.css`, `js/clients.js`, `js/sales.js`).
+  * `src/models/`: Modelos con consultas SQL parametrizadas (`client.model.js`, `product.model.js`, `sale.model.js`, `clientReport.model.js`, `saleReport.model.js`).
+  * `src/controllers/`: Controladores que reciben la petición HTTP, validan datos, invocan los modelos y manejan errores (`client.controller.js`, `sale.controller.js`, `report.controller.js`).
+  * `src/routes/`: Enrutadores modulares de Express (`client.routes.js`, `sale.routes.js`, `report.routes.js`).
+  * `src/views/`: Vistas HTML de los módulos (`clients/index.html`, `clients/form.html`, `sales/sales.html`, `sales/form-sale.html`, `reports/reports.html`).
+  * `src/public/`: Recursos estáticos servidos al navegador (`css/style.css`, `js/clients.js`, `js/sales.js`, `js/reports.js`, `js/datepicker.js`, `img/calendario.png`).
   * `src/app.js`: Punto de entrada de Express.
 * **Flujo de Peticiones (Vista → Ruta → Controlador → Modelo → DB):** El navegador interactúa con las vistas (`src/views/`) y scripts de cliente (`src/public/js/`), que envían peticiones HTTP (`GET`, `POST`, `PUT`, `DELETE`) mediante `fetch()` hacia las rutas (`src/routes/`). Cada ruta delega en su controlador (`src/controllers/`), encargado de validar parámetros y entradas, aplicar reglas de negocio/transacciones, traducir códigos de error de PostgreSQL y llamar al modelo correspondiente (`src/models/`), el cual ejecuta las consultas SQL parametrizadas sobre el pool de Neon y devuelve los resultados hacia el controlador y la vista.
-* **Frontend:** Interfaces limpias, responsivas y usables que consumen la API REST mediante `fetch()`. Incluye navegación global unificada, menú hamburguesa en dispositivos móviles, paginación dinámica, modales personalizados y alertas visuales. Nunca se conecta directamente a la base de datos.
+* **Frontend:** Interfaces limpias, responsivas y usables que consumen la API REST mediante `fetch()`. Incluye navegación global unificada, menú hamburguesa en dispositivos móviles, calendario emergente personalizado, paginación dinámica, modales personalizados, gráficas en `<canvas>`, estilos de impresión (`@media print`) y alertas visuales. Nunca se conecta directamente a la base de datos.
 * **Backend:** Construido con Express y la librería `pg`. Alberga toda la lógica de negocio, manejo de transacciones (`BEGIN`, `COMMIT`, `ROLLBACK`) para operaciones compuestas y consultas SQL parametrizadas (`$1, $2...`), evitando cualquier concatenación insegura. Se deshabilita la cabecera `x-powered-by` para evitar exponer información innecesaria del framework.
 * **Base de Datos (Neon):** Se implementó el principio de mínimo privilegio:
   * `vetcare_admin`: Rol dueño del esquema y las tablas (usado solo para configuración).
@@ -87,8 +90,12 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
   3. **Función + GROUP BY:** ¿Cuál es el volumen total vendido (`SUM`) y el precio promedio de venta histórico (`AVG`) para cada producto? (`vetcare.sale_items`, `vetcare.products`).
   4. **GROUP BY + HAVING:** ¿Cuáles son las facturas (ventas) mayoristas o de alto valor que incluyen más de 3 tipos de productos diferentes o cuyo total supere los $200.000? (`vetcare.sales`, `vetcare.clients`, `vetcare.sale_items`).
 
-### ⏳ Avance 3: Reportes en la App, Entrega Final y Demostración
-
+### ✅ Avance 3: Reportes en la App, Entrega Final y Demostración
+* **Backend y Frontend de Reportes (`clientReport.model.js`, `saleReport.model.js`, `report.controller.js`, `report.routes.js`, `reports.html`, `reports.js`):** Implementación de los 8 reportes analíticos agrupados por **Reportes de Clientes** y **Reportes de Ventas**, con búsqueda dinámica, filtros específicos (rango de fechas **Desde** / **Hasta**, **Categoría**, **Monto mín. ($)** y **Stock mín.**), validación de rango de fechas inválido, barra de resumen, ordenamiento por columna, paginación, gráficas en `<canvas>` (torta y barras con leyenda lateral) y vista de impresión/PDF (`@media print`).
+* **Mejoras en Clientes (`form.html`, `index.html`, `clients.js`):** Modal de verificación de documento al crear un cliente, bloqueo del campo documento en edición, mensajes flash verdes autoocultables, filtro por fecha de registro (`#dateFilter`) y columna **Fecha Registro** ordenada.
+* **Mejoras en Ventas (`sales.html`, `form-sale.html`, `sales.js`):** Filtro por fecha (`#dateFilter`), búsqueda dinámica, selectores personalizados (`.custom-select`), precio unitario bloqueado (`readonly`) según producto y mensajes de error individuales por campo.
+* **Calendario Personalizado y Estilos (`datepicker.js`, `img/calendario.png`, `style.css`):** Calendario emergente con la paleta de VetCare (`#005F73`), ícono `calendario.png`, `nowrap` en tablas, estilos de reportes/gráficas e impresión.
+* **Entrega Final y Demostración:** Repositorio actualizado con `README.md` y carpeta `sql/` listo para la demostración en vivo de 10 minutos.
 
 ---
 
@@ -184,6 +191,30 @@ En conjunto, la aplicación web **VetCare** resuelve los problemas comunes de la
 * **Anulación transaccional exitosa (`DELETE /api/sales/:id`):**
   ![Mensaje de venta anulada](docs/capturas/mensajedeventaanulada.png)
 
+### Avance 3 — Reportes, Búsquedas, Filtros y Gráficas
+* **Ventana de gestión de clientes y columna Fecha Registro:**
+  ![Ventana de clientes](docs/capturas/ventanaclientes.png)
+* **Modal de verificación de documento al crear cliente:**
+  ![Verificar documento al crear cliente](docs/capturas/verificardocumentoalcrearcliente.png)
+* **Confirmación de cliente creado:**
+  ![Verificar cliente creado](docs/capturas/verificarclientecreado.png)
+* **Búsqueda dinámica en clientes:**
+  ![Búsqueda dinámica](docs/capturas/busquedadinamica.png)
+* **Filtro por fecha de registro en clientes:**
+  ![Filtro por fecha](docs/capturas/filtroporfecha.png)
+* **Ventana principal del módulo de reportes:**
+  ![Ventana de reportes](docs/capturas/ventanareportes.png)
+* **Búsqueda por nombre en reportes:**
+  ![Buscar por nombre](docs/capturas/buscarpornombre.png)
+* **Filtro por fecha en reportes:**
+  ![Filtrar por fecha reporte](docs/capturas/filtrarporfehcareporte.png)
+* **Filtro por categoría en reportes:**
+  ![Filtrar por categoría](docs/capturas/filtrarporcategoria.png)
+* **Visualización gráfica en reportes:**
+  ![Graficar reporte](docs/capturas/graficar.png)
+* **Vista de impresión / guardado en PDF:**
+  ![Imprimir o guardar PDF de informe](docs/capturas/imprimirogusrgarpdfdeinforme.png)
+
 ---
 
 ## ⚙️ Instalación y Uso Local
@@ -193,4 +224,4 @@ Para correr este proyecto en tu máquina local, sigue estos pasos:
 1. **Clonar el repositorio:**
    ```bash
    git clone [https://github.com/Daniela-Idrobo/vetcare-equipo.git](https://github.com/Daniela-Idrobo/vetcare-equipo.git)
-   cd vetcare-app
+   cd vetcare-equipo
