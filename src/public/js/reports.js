@@ -161,7 +161,7 @@ const REPORTS_CONFIG = {
                 })),
         },
         headers: [
-            { label: 'Cédula', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
+            { label: 'Documento', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
             { label: 'Cliente', sortValue: (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim().toLowerCase() },
             { label: 'Total Gastado', className: 'num-col', sortValue: (r) => Number(r.total_spent) || 0 },
         ],

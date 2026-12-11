@@ -91,12 +91,13 @@ async function findPetsByClientCity(search = null) {
 // 4. GROUP BY + HAVING
 // ¿Qué clientes han gastado más de $500.000 en total en la tienda de la clínica?
 // T1 = clients, T2 = sales, T3 = sale_items
-async function findTopSpendingClients({ minSpent = 500000, search = null } = {}) {
+async function findTopSpendingClients(minAmount = 500000) {
+  const safeMin = Number.isFinite(Number(minAmount)) ? Math.max(Number(minAmount), 500000) : 500000;
   const sql = `
     SELECT T1.document_number,
-          T1.first_name,
-          T1.last_name,
-          SUM(T3.quantity * T3.unit_price) AS total_spent
+           T1.first_name,
+           T1.last_name,
+           SUM(T3.quantity * T3.unit_price) AS total_spent
     FROM   vetcare.clients T1
     JOIN   vetcare.sales T2      ON T1.id = T2.client_id
     JOIN   vetcare.sale_items T3 ON T2.id = T3.sale_id
@@ -104,11 +105,10 @@ async function findTopSpendingClients({ minSpent = 500000, search = null } = {})
               T1.document_number,
               T1.first_name,
               T1.last_name
-    HAVING SUM(T3.quantity * T3.unit_price) > 500000
-    ORDER  BY total_spent DESC;
+    HAVING SUM(T3.quantity * T3.unit_price) > $1
+    ORDER  BY total_spent DESC
   `;
-  const pattern = search ? `%${search}%` : null;
-  const { rows } = await pool.query(sql, [pattern, minSpent]);
+  const { rows } = await pool.query(sql, [safeMin]);
   return rows;
 }
 
