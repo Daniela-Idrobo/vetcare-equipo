@@ -11,8 +11,8 @@
 **Tablas Asignadas:**
 | # | Tabla del CRUD | El listado muestra (JOIN) | Reto particular | Nivel |
 | :--- | :--- | :--- | :--- | :--- |
-| **5** | `vetcare.clients` | Número de mascotas asociadas (`vetcare.pets`) | Documento y correo únicos | Básico |
-| **8** | `vetcare.sales` + `vetcare.sale_items` | Cliente y productos (`vetcare.clients`, `vetcare.products`) | Guardar venta y detalle juntos (transaccional) | Avanzado |
+| **5** | `vetcare.clients` | Número de mascotas (`vetcare.pets`) | Documento y correo únicos | Básico |
+| **8** | `vetcare.sales` + `vetcare.sale_items` | Cliente y productos (`vetcare.clients`, `vetcare.products`) | Guardar venta y detalle juntos | Avanzado |
 
 ---
 
