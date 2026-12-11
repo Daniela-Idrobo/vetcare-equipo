@@ -77,16 +77,19 @@ const REPORTS_CONFIG = {
         filters: [],
         chart: {
             type: 'bar',
-            title: 'Mascotas sin citas por cliente',
+            title: 'Mascotas registradas por cliente sin citas',
             badge: 'Gráfica de barras · Por cliente',
             isCount: true,
             buildSeries: (rows) =>
-                aggregateCounts(rows, (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente'),
+                rows.map((r) => ({
+                    label: `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'Cliente',
+                    value: r.pet_name ? String(r.pet_name).split(',').length : 0,
+                })),
         },
         headers: [
             { label: 'Documento', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
             { label: 'Cliente', sortValue: (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim().toLowerCase() },
-            { label: 'Mascota', sortValue: (r) => String(r.pet_name || '').toLowerCase() },
+            { label: 'Mascota(s)', sortValue: (r) => String(r.pet_name || '').toLowerCase() },
         ],
         renderRow: (r) => `
             <td class="center-col">${escapeHtml(r.document_number)}</td>
@@ -100,7 +103,7 @@ const REPORTS_CONFIG = {
             const pet = String(r.pet_name || '').toLowerCase();
             return doc.includes(q) || fullName.includes(q) || pet.includes(q);
         },
-        summarize: (rows) => [`Mascotas sin citas: ${rows.length.toLocaleString('es-CO')}`],
+        summarize: (rows) => [`Clientes sin citas: ${rows.length.toLocaleString('es-CO')}`],
     },
     'pets-by-city': {
         title: '¿Cuántas mascotas hay registradas por cada ciudad de cliente y cuál es su peso promedio?',
