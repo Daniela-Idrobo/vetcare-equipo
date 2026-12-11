@@ -15,6 +15,11 @@
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
+html,
+body {
+    overflow-x: hidden;
+}
+
 body {
     background-color: var(--bg-color);
     color: var(--text-color);
@@ -1091,7 +1096,37 @@ select {
    DISEÑO RESPONSIVO (Tablets y Celulares)
    ========================================================= */
 
+@media screen and (max-width: 1024px) and (min-width: 769px) {
+    .container {
+        padding: 16px;
+    }
+
+    .main-header h1 {
+        font-size: 20px;
+    }
+
+    .main-nav {
+        padding: 12px 18px;
+        gap: 6px;
+    }
+
+    .main-nav a {
+        padding: 8px 14px;
+        font-size: 14px;
+    }
+}
+
 @media screen and (max-width: 768px) {
+    input[type="text"],
+    input[type="email"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    .vetcare-date-input,
+    .custom-select-trigger {
+        font-size: 16px;
+    }
+
     /* === MENÚ HAMBURGUESA === */
     .main-header {
         flex-direction: column;
@@ -1166,6 +1201,18 @@ select {
     .search-box .custom-select {
         width: 100%;
         margin-left: 0 !important;
+    }
+
+    .report-filters-extra {
+        width: 100%;
+    }
+
+    .report-filters-extra .report-filter-item,
+    .report-filters-extra input[type="date"],
+    .report-filters-extra input[type="number"],
+    .report-filters-extra select {
+        width: 100%;
+        min-width: 0;
     }
 
     .report-tabs {
