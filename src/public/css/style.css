@@ -18,6 +18,7 @@
 html,
 body {
     overflow-x: hidden;
+    max-width: 100%;
 }
 
 body {
@@ -27,12 +28,16 @@ body {
 
 .container {
     max-width: 1000px;
+    width: 100%;
+    min-width: 0;
     margin: 0 auto;
     padding: 20px;
 }
 
 .form-container {
     max-width: 600px;
+    width: 100%;
+    min-width: 0;
     background: white;
     padding: 30px;
     border-radius: 8px;
@@ -52,12 +57,14 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: 0;
+    max-width: 100%;
 }
 
 .header-top {
     display: flex;
     align-items: center;
     padding: 15px 30px;
+    min-width: 0;
 }
 
 .main-header h1 {
@@ -80,6 +87,7 @@ body {
     border: none;
     cursor: pointer;
     padding: 0;
+    flex-shrink: 0;
 }
 
 .menu-toggle span {
@@ -123,6 +131,8 @@ body {
     align-items: center;
     gap: 12px;
     margin-bottom: 20px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .search-box {
@@ -130,6 +140,8 @@ body {
     flex-wrap: wrap;
     gap: 10px;
     align-items: center;
+    min-width: 0;
+    max-width: 100%;
 }
 
 input[type="text"],
@@ -137,10 +149,13 @@ input[type="email"],
 input[type="number"],
 input[type="date"],
 select {
-    padding: 8px 12px;
+    padding: 9px 12px;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 6px;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    background-color: #ffffff;
     accent-color: var(--secondary-color);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -225,6 +240,10 @@ input[type="date"]::-webkit-inner-spin-button {
     position: relative;
     display: inline-block;
     width: auto;
+    max-width: 100%;
+    min-width: 0;
+    background: #ffffff;
+    border-radius: 6px;
 }
 
 .vetcare-date-wrapper.full-width {
@@ -237,12 +256,17 @@ input[type="date"]::-webkit-inner-spin-button {
 }
 
 .vetcare-date-input {
-    padding-right: 36px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 9px 38px 9px 12px !important;
     cursor: pointer;
-    background-color: white;
+    background-color: #ffffff !important;
     color: var(--primary-color);
     font-weight: 600;
+    border: 1px solid var(--border-color) !important;
     border-radius: 6px;
+    box-shadow: none !important;
 }
 
 .vetcare-date-btn,
@@ -566,6 +590,7 @@ select {
     position: relative;
     display: inline-block;
     min-width: 120px;
+    max-width: 100%;
 }
 
 .custom-select.form-custom-select {
@@ -580,11 +605,11 @@ select {
 
 .custom-select-trigger {
     width: 100%;
-    padding: 8px 12px;
+    padding: 9px 12px;
     background-color: white;
     color: var(--primary-color);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: 6px;
     font-weight: 600;
     font-size: 14px;
     cursor: pointer;
@@ -592,7 +617,14 @@ select {
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    min-width: 0;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.custom-select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .custom-select-trigger:hover,
@@ -606,6 +638,7 @@ select {
 .custom-select-trigger .arrow {
     font-size: 10px;
     color: var(--secondary-color);
+    flex-shrink: 0;
     transition: transform 0.2s ease;
 }
 
@@ -650,13 +683,14 @@ select {
 
 /* === Botones === */
 .btn {
-    padding: 8px 16px;
+    padding: 10px 16px;
     border: none;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
     text-decoration: none;
     font-weight: bold;
     font-size: 14px;
+    max-width: 100%;
     transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
@@ -720,10 +754,13 @@ select {
     box-shadow: 0 2px 8px rgba(0, 95, 115, 0.06);
     border: 1px solid var(--border-color);
     margin-bottom: 18px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .report-group {
     flex: 1 1 320px;
+    min-width: 0;
 }
 
 .report-group-title {
@@ -771,6 +808,8 @@ select {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .report-filter-label {
@@ -784,6 +823,8 @@ select {
     flex-wrap: wrap;
     gap: 10px;
     align-items: flex-end;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .report-filters-extra input[type="date"],
@@ -798,6 +839,8 @@ select {
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .date-invalid {
@@ -813,6 +856,8 @@ select {
     box-shadow: 0 2px 8px rgba(0, 95, 115, 0.06);
     border: 1px solid var(--border-color);
     margin-top: 10px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .report-heading {
@@ -858,6 +903,8 @@ select {
     padding: 16px;
     margin-bottom: 18px;
     box-shadow: 0 2px 8px rgba(0, 95, 115, 0.08);
+    min-width: 0;
+    max-width: 100%;
 }
 
 .report-chart-header {
@@ -940,6 +987,7 @@ select {
 /* === Tablas === */
 .data-table {
     width: 100%;
+    max-width: 100%;
     border-collapse: collapse;
     background: white;
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
@@ -1003,6 +1051,7 @@ select {
     background-color: white;
     border-radius: 6px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    max-width: 100%;
 }
 
 .pagination span {
@@ -1014,6 +1063,7 @@ select {
 /* === Formularios === */
 .form-group {
     margin-bottom: 15px;
+    min-width: 0;
 }
 
 .form-group label {
@@ -1124,7 +1174,15 @@ select {
     select,
     .vetcare-date-input,
     .custom-select-trigger {
-        font-size: 16px;
+        font-size: 15px;
+    }
+
+    .vetcare-date-wrapper {
+        display: block !important;
+        width: 100% !important;
+        overflow: hidden;
+        border-radius: 6px;
+        background: #ffffff;
     }
 
     /* === MENÚ HAMBURGUESA === */
@@ -1176,48 +1234,44 @@ select {
     }
     /* === FIN MENÚ HAMBURGUESA === */
 
-    /* Barra de herramientas */
+    /* Barra de herramientas alineada y de ancho completo */
     .toolbar {
+        display: flex;
         flex-direction: column;
-        gap: 15px;
+        gap: 12px;
         align-items: stretch;
-    }
-
-    .search-box {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        gap: 10px;
+        justify-content: flex-start;
         width: 100%;
     }
 
-    .search-box input,
-    .search-box .vetcare-date-wrapper {
-        grid-column: 1 / -1;
-        width: 100%;
-    }
-
-    .search-box button,
-    .search-box select,
-    .search-box .custom-select {
-        width: 100%;
+    .toolbar > *,
+    .toolbar .search-box,
+    .toolbar .search-box > *,
+    .toolbar .report-filters-extra,
+    .toolbar .report-filters-extra > *,
+    .toolbar .report-toolbar-actions,
+    .toolbar .report-toolbar-actions > * {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
         margin-left: 0 !important;
+        margin-right: 0 !important;
+        align-self: stretch;
     }
 
-    .report-filters-extra {
-        width: 100%;
-    }
-
-    .report-filters-extra .report-filter-item,
-    .report-filters-extra input[type="date"],
-    .report-filters-extra input[type="number"],
-    .report-filters-extra select {
-        width: 100%;
-        min-width: 0;
+    .search-box,
+    .report-filters-extra,
+    .report-toolbar-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
     }
 
     .report-tabs {
         display: grid;
         grid-template-columns: 1fr 1fr;
+        gap: 8px;
     }
 
     .report-tab-btn {
@@ -1239,7 +1293,10 @@ select {
     /* Tabla con scroll horizontal */
     .data-table {
         display: block;
+        width: 100%;
+        max-width: 100%;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
         white-space: nowrap;
     }
 
