@@ -48,15 +48,19 @@ async function findClientsWithoutAppointments(search = null) {
     SELECT T1.document_number,
            T1.first_name,
            T1.last_name,
-           COUNT(DISTINCT T2.id)::int AS total_pets
+           STRING_AGG(DISTINCT T2.name, ', ' ORDER BY T2.name) AS pet_name
     FROM   vetcare.clients T1
     JOIN   vetcare.pets T2            ON T1.id = T2.client_id
     LEFT JOIN vetcare.appointments T3 ON T2.id = T3.pet_id
     WHERE  ($1::text IS NULL
        OR   T1.first_name      ILIKE $1
        OR   T1.last_name       ILIKE $1
-       OR   T1.document_number ILIKE $1)
-    GROUP  BY T1.id
+       OR   T1.document_number ILIKE $1
+       OR   T2.name            ILIKE $1)
+    GROUP  BY T1.id,
+              T1.document_number,
+              T1.first_name,
+              T1.last_name
     HAVING COUNT(T3.id) = 0
     ORDER  BY T1.last_name, T1.first_name
   `;
