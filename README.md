@@ -8,6 +8,14 @@
 * Joel Camilo Terán Gallardo
 * Daniela Idrobo Cardozo
 
+**Tablas Asignadas:**
+| # | Tabla del CRUD | El listado muestra (JOIN) | Reto particular | Nivel |
+| :--- | :--- | :--- | :--- | :--- |
+| **5** | `vetcare.clients` | Número de mascotas asociadas (`vetcare.pets`) | Documento y correo únicos | Básico |
+| **8** | `vetcare.sales` + `vetcare.sale_items` | Cliente y productos (`vetcare.clients`, `vetcare.products`) | Guardar venta y detalle juntos (transaccional) | Avanzado |
+
+---
+
 ## 📑 Índice
 * [Descripción del Proyecto](#-descripción-del-proyecto)
 * [Tecnologías Utilizadas](#-tecnologías-utilizadas)
