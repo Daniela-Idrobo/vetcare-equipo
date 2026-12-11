@@ -28,6 +28,26 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function toIsoDate(rawDate) {
+    if (!rawDate) return '';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const y = rawDate.getFullYear();
+        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const d = String(rawDate.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(str);
+    if (isoMatch) return isoMatch[1];
+
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) return str.slice(0, 10);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
 function formatDate(rawDate) {
     if (!rawDate) return '-';
     if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
@@ -139,7 +159,10 @@ function initSalesListPage() {
         clearBtn.addEventListener('click', () => {
             clearTimeout(searchDebounceTimer);
             if (searchInput) searchInput.value = '';
-            if (dateFilter) dateFilter.value = '';
+            if (dateFilter) {
+                dateFilter.value = '';
+                dateFilter.dispatchEvent(new Event('change', { bubbles: true }));
+            }
             clearBtn.classList.add('hidden');
             loadSales('', '');
         });
@@ -251,8 +274,11 @@ async function loadSales(query = '', date = '') {
 
         if (response.ok && json.ok && Array.isArray(json.data)) {
             let rows = json.data;
-            const cleanQ = query.trim().toLowerCase();
+            if (date) {
+                rows = rows.filter((s) => toIsoDate(s.sold_at) === date);
+            }
 
+            const cleanQ = query.trim().toLowerCase();
             if (cleanQ) {
                 rows = rows.filter((s) => {
                     const clientMatch = String(s.client_name ?? '').toLowerCase().includes(cleanQ);
@@ -704,4 +730,3 @@ function showSaleAlert(box, message, type = 'error', durationMs = 2000) {
             saleAlertTimeoutId = null;
         }, durationMs);
     }
-}

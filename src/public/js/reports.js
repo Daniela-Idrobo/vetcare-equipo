@@ -373,6 +373,12 @@ function escapeHtml(value) {
 
 function formatDate(rawDate) {
     if (!rawDate) return '-';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const d = String(rawDate.getDate()).padStart(2, '0');
+        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const y = rawDate.getFullYear();
+        return `${d}/${m}/${y}`;
+    }
     const str = String(rawDate).trim();
     const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
     if (isoMatch) {
@@ -665,8 +671,14 @@ function resetReportFiltersForActive() {
     const minStockInput = document.getElementById('reportMinStockFilter');
 
     if (searchInput) searchInput.value = '';
-    if (dateFromInput) dateFromInput.value = '';
-    if (dateToInput) dateToInput.value = '';
+    if (dateFromInput) {
+        dateFromInput.value = '';
+        dateFromInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (dateToInput) {
+        dateToInput.value = '';
+        dateToInput.dispatchEvent(new Event('change', { bubbles: true }));
+    }
     if (categorySelect) categorySelect.value = '';
     if (minStockInput) minStockInput.value = '';
 

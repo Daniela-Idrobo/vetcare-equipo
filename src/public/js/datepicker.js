@@ -483,7 +483,14 @@
         wrapper.appendChild(iconBtn);
 
         const syncFromHidden = () => {
-            const parsed = parseIsoDate(hiddenInput.value);
+            const rawVal = String(hiddenInput.value || '').trim();
+            if (!rawVal) {
+                displayInput.value = '';
+                displayInput.classList.remove('date-invalid');
+                hiddenInput.classList.remove('date-invalid');
+                return;
+            }
+            const parsed = parseIsoDate(rawVal);
             const today = getTodayDateOnly();
             if (parsed && parsed.getTime() > today.getTime()) {
                 hiddenInput.value = formatIsoDate(today);

@@ -26,23 +26,6 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-function formatDate(rawDate) {
-    if (!rawDate) return '-';
-    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
-        const d = String(rawDate.getDate()).padStart(2, '0');
-        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
-        const y = rawDate.getFullYear();
-        return `${d}/${m}/${y}`;
-    }
-    const str = String(rawDate).trim();
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
-    if (isoMatch) {
-        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
-    }
-    const d = new Date(rawDate);
-    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
-}
-
 function toIsoDate(rawDate) {
     if (!rawDate) return '';
     if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
@@ -61,6 +44,23 @@ function toIsoDate(rawDate) {
     const m = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
+}
+
+function formatDate(rawDate) {
+    if (!rawDate) return '-';
+    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+        const d = String(rawDate.getDate()).padStart(2, '0');
+        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
+        const y = rawDate.getFullYear();
+        return `${d}/${m}/${y}`;
+    }
+    const str = String(rawDate).trim();
+    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+    if (isoMatch) {
+        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    }
+    const d = new Date(rawDate);
+    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -115,7 +115,6 @@ function initClientsListPage() {
         }
     }
 
-    // Búsqueda dinámica mientras se escribe
     if (searchInput) {
         searchInput.addEventListener('input', () => {
             clearTimeout(searchDebounceTimer);
@@ -146,7 +145,10 @@ function initClientsListPage() {
         clearBtn.addEventListener('click', () => {
             clearTimeout(searchDebounceTimer);
             if (searchInput) searchInput.value = '';
-            if (dateFilter) dateFilter.value = '';
+            if (dateFilter) {
+                dateFilter.value = '';
+                dateFilter.dispatchEvent(new Event('change', { bubbles: true }));
+            }
             clearBtn.classList.add('hidden');
             loadClients('', '');
         });
@@ -156,7 +158,6 @@ function initClientsListPage() {
     initPaginationButtons();
     initDeleteModal();
 
-    // Mostrar mensaje flash si viene de crear o actualizar un cliente
     const pendingMessage = sessionStorage.getItem('clientFlashMessage');
     if (pendingMessage) {
         sessionStorage.removeItem('clientFlashMessage');
@@ -307,9 +308,6 @@ function renderClientsTable(errorMessage = null) {
 
     tableBody.innerHTML = '';
 
-    // Orden exacto de columnas:
-    // 1. Fecha Registro | 2. Documento | 3. Nombre Completo | 4. Teléfono
-    // 5. Correo | 6. Ciudad | 7. Mascotas | 8. Acciones
     clientsToShow.forEach((client) => {
         const fullName = `${client.first_name || ''} ${client.last_name || ''}`.trim();
         const tr = document.createElement('tr');
@@ -386,7 +384,6 @@ function initClientFormPage() {
 
     if (clientId) {
         if (pageTitle) pageTitle.textContent = 'Editar Cliente';
-        // El documento funciona como llave del cliente y no se puede modificar al editar
         if (docInput) {
             docInput.disabled = true;
             docInput.readOnly = true;
