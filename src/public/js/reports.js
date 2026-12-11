@@ -374,37 +374,36 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-function formatDate(rawDate) {
-    if (!rawDate) return '-';
-    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
-        const d = String(rawDate.getDate()).padStart(2, '0');
-        const m = String(rawDate.getMonth() + 1).padStart(2, '0');
-        const y = rawDate.getFullYear();
-        return `${d}/${m}/${y}`;
+function parseLocalDate(rawDate) {
+    if (!rawDate) return null;
+    if (rawDate instanceof Date) {
+        return Number.isNaN(rawDate.getTime()) ? null : rawDate;
     }
     const str = String(rawDate).trim();
-    const isoMatch = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
-    if (isoMatch) {
-        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    if (dateOnlyMatch) {
+        const y = Number(dateOnlyMatch[1]);
+        const m = Number(dateOnlyMatch[2]) - 1;
+        const d = Number(dateOnlyMatch[3]);
+        const localDate = new Date(y, m, d);
+        return Number.isNaN(localDate.getTime()) ? null : localDate;
     }
-    const d = new Date(rawDate);
-    return Number.isNaN(d.getTime()) ? str : d.toLocaleDateString('es-CO');
+    const parsed = new Date(str);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatDate(rawDate) {
+    const d = parseLocalDate(rawDate);
+    if (!d) return '-';
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
 }
 
 function toIsoDate(rawDate) {
-    if (!rawDate) return '';
-    if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
-        const year = rawDate.getFullYear();
-        const month = String(rawDate.getMonth() + 1).padStart(2, '0');
-        const day = String(rawDate.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
-    const str = String(rawDate).trim();
-    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(str);
-    if (isoMatch) return isoMatch[1];
-
-    const d = new Date(rawDate);
-    if (Number.isNaN(d.getTime())) return str.slice(0, 10);
+    const d = parseLocalDate(rawDate);
+    if (!d) return '';
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
