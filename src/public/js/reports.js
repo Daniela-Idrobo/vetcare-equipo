@@ -143,8 +143,8 @@ const REPORTS_CONFIG = {
     },
     'top-spenders': {
         title: '¿Qué clientes han gastado más de $500.000 en total en la tienda de la clínica?',
-        subtitle: 'Filtra por nombre del cliente o ajusta el monto mínimo acumulado (mínimo $500.000).',
-        placeholder: 'Buscar cliente...',
+        subtitle: 'Filtra por cédula o nombre del cliente, o ajusta el monto mínimo acumulado (mínimo $500.000).',
+        placeholder: 'Buscar cédula o cliente...',
         endpoint: '/clients/top-spenders',
         defaultMinAmount: 500000,
         minAllowedAmount: 500000,
@@ -161,18 +161,21 @@ const REPORTS_CONFIG = {
                 })),
         },
         headers: [
+            { label: 'Cédula', className: 'center-col', sortValue: (r) => String(r.document_number || '') },
             { label: 'Cliente', sortValue: (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim().toLowerCase() },
             { label: 'Total Gastado', className: 'num-col', sortValue: (r) => Number(r.total_spent) || 0 },
         ],
         renderRow: (r) => `
+            <td class="center-col">${escapeHtml(r.document_number || '-')}</td>
             <td>${escapeHtml(`${r.first_name || ''} ${r.last_name || ''}`.trim())}</td>
             <td class="num-col"><strong>${escapeHtml(formatMoney(r.total_spent))}</strong></td>
         `,
         matches: (r, { q, minAmount }) => {
+            const doc = String(r.document_number || '').toLowerCase();
             const fullName = `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase();
             const spent = Number(r.total_spent) || 0;
             const effectiveMin = Number.isFinite(minAmount) ? Math.max(minAmount, 500000) : 500000;
-            if (q && !fullName.includes(q)) return false;
+            if (q && !doc.includes(q) && !fullName.includes(q)) return false;
             if (spent < effectiveMin) return false;
             return true;
         },
