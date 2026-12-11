@@ -16,7 +16,6 @@ let pendingClientPayload = null;
 let searchDebounceTimer = null;
 let alertTimeoutId = null;
 
-// Escapa caracteres HTML para prevenir XSS al inyectar texto en el DOM
 function escapeHtml(value) {
     return String(value ?? '')
         .replace(/&/g, '&amp;')
@@ -147,7 +146,15 @@ function initClientsListPage() {
             if (searchInput) searchInput.value = '';
             if (dateFilter) {
                 dateFilter.value = '';
-                dateFilter.dispatchEvent(new Event('change', { bubbles: true }));
+                dateFilter.setAttribute('value', '');
+                const displayInput = dateFilter
+                    .closest('.vetcare-date-wrapper')
+                    ?.querySelector('.vetcare-date-input');
+                if (displayInput) {
+                    displayInput.value = '';
+                    displayInput.classList.remove('date-invalid');
+                }
+                dateFilter.classList.remove('date-invalid');
             }
             clearBtn.classList.add('hidden');
             loadClients('', '');

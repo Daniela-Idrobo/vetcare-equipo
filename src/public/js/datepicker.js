@@ -485,30 +485,33 @@
         const syncFromHidden = () => {
             const rawVal = String(hiddenInput.value || '').trim();
             if (!rawVal) {
-                displayInput.value = '';
+                if (displayInput.value !== '') displayInput.value = '';
                 displayInput.classList.remove('date-invalid');
-                hiddenInput.classList.remove('date-invalid');
                 return;
             }
             const parsed = parseIsoDate(rawVal);
             const today = getTodayDateOnly();
             if (parsed && parsed.getTime() > today.getTime()) {
-                hiddenInput.value = formatIsoDate(today);
-                displayInput.value = formatDisplayDate(today);
-                dispatchChangeEvents(hiddenInput);
+                const clampedIso = formatIsoDate(today);
+                if (hiddenInput.value !== clampedIso) {
+                    hiddenInput.value = clampedIso;
+                    displayInput.value = formatDisplayDate(today);
+                    dispatchChangeEvents(hiddenInput);
+                }
                 return;
             }
-            displayInput.value = parsed ? formatDisplayDate(parsed) : '';
-            displayInput.classList.toggle('date-invalid', hiddenInput.classList.contains('date-invalid'));
+            const nextDisplay = parsed ? formatDisplayDate(parsed) : '';
+            if (displayInput.value !== nextDisplay) {
+                displayInput.value = nextDisplay;
+            }
+            const isInvalid = hiddenInput.classList.contains('date-invalid');
+            displayInput.classList.toggle('date-invalid', isInvalid);
         };
 
         syncFromHidden();
 
         hiddenInput.addEventListener('change', syncFromHidden);
         hiddenInput.addEventListener('input', syncFromHidden);
-
-        const observer = new MutationObserver(syncFromHidden);
-        observer.observe(hiddenInput, { attributes: true, attributeFilter: ['class', 'disabled', 'value'] });
 
         displayInput.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -527,11 +530,6 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         initAllDatePickers();
-
-        const domObserver = new MutationObserver(() => {
-            initAllDatePickers();
-        });
-        domObserver.observe(document.body, { childList: true, subtree: true });
     });
 
     document.addEventListener('click', () => {

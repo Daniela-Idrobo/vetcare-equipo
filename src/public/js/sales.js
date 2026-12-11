@@ -161,7 +161,15 @@ function initSalesListPage() {
             if (searchInput) searchInput.value = '';
             if (dateFilter) {
                 dateFilter.value = '';
-                dateFilter.dispatchEvent(new Event('change', { bubbles: true }));
+                dateFilter.setAttribute('value', '');
+                const displayInput = dateFilter
+                    .closest('.vetcare-date-wrapper')
+                    ?.querySelector('.vetcare-date-input');
+                if (displayInput) {
+                    displayInput.value = '';
+                    displayInput.classList.remove('date-invalid');
+                }
+                dateFilter.classList.remove('date-invalid');
             }
             clearBtn.classList.add('hidden');
             loadSales('', '');
@@ -297,7 +305,8 @@ async function loadSales(query = '', date = '') {
         }
     } catch (error) {
         console.error('Error al cargar ventas:', error);
-        tableBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error al conectar con el servidor.</td></tr>';
+        allSalesData = [];
+        renderSalesTable('Error al conectar con el servidor.');
     }
 }
 
@@ -730,3 +739,4 @@ function showSaleAlert(box, message, type = 'error', durationMs = 2000) {
             saleAlertTimeoutId = null;
         }, durationMs);
     }
+}
